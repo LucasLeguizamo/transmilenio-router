@@ -1,0 +1,8 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+	"root": true,
+	"files": { "includes": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"] },
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": { "rules": { "style": { "noNonNullAssertion": "off" }, "suspicious": { "noAssignInExpressions": "off" } } }
+}
