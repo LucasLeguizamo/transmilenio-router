@@ -150,7 +150,6 @@ for (const [c, row] of [...corners].sort(([a], [b]) => a.localeCompare(b, "en", 
 const CATEGORY: [tag: string, value: RegExp, category: Category][] = [
 	["place", /suburb/, "locality"],
 	["place", /neighbourhood|quarter/, "neighborhood"],
-	["place", /./, "area"],
 	["shop", /mall/, "mall"],
 	["shop", /./, "store"],
 	["aeroway", /./, "airport"],
@@ -173,10 +172,12 @@ const CATEGORY: [tag: string, value: RegExp, category: Category][] = [
 	["leisure", /stadium|sports_centre|water_park/, "sports"],
 	["leisure", /park/, "park"],
 	["historic", /./, "landmark"],
+	["place", /./, "area"],
 ];
 /** What people say when OpenStreetMap only has the formal name. */
 const EXTRA_NAMES: Record<string, string[]> = {
 	"Aeropuerto Internacional El Dorado": ["Aeropuerto", "Aeropuerto El Dorado", "Aeropuerto de Bogotá"],
+	"Cerro de Monserrate": ["Monserrate"],
 	"El Corazón de Bogotá Arena": ["Movistar Arena"],
 	"Estadio Nemesio Camacho El Campín": ["Estadio El Campín"],
 	"Terminal de Transporte de Bogotá - Terminal Salitre": ["Terminal de Transporte", "Terminal Salitre", "Terminal de buses"],

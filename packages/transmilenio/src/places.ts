@@ -39,7 +39,7 @@ const KIND_WORDS: [words: string, matches: string[]][] = [
 ];
 const FILLER = new Set(["de", "del", "la", "las", "el", "los", "y", "en", "al", "a"]);
 /** Between equal names, the better known kind of place first. */
-const WEIGHT: Partial<Record<string, number>> = { station: 0, airport: 0.02, mall: 0.04, university: 0.05, hospital: 0.06, neighborhood: 0.08, area: 0.09, locality: 0.1, terminal: 0.1, park: 0.12, stop: 0.2 };
+const WEIGHT: Partial<Record<string, number>> = { station: 0, airport: 0.02, mall: 0.04, university: 0.05, hospital: 0.06, landmark: 0.07, neighborhood: 0.08, area: 0.09, locality: 0.1, terminal: 0.1, park: 0.12, stop: 0.2 };
 
 interface Entry {
 	place: Place;
