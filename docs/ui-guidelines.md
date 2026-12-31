@@ -33,6 +33,15 @@ The visual language is [Geist](https://vercel.com/geist), Vercel's design system
 - Buses show only for the routes that are on, and only while the feed is live.
 - A Google Maps link takes 9 points between the ends of a route. Google draws the streets in between, so the page says that it is approximate.
 
+## Accessibility
+
+- Suggestions use our own list (`PlaceField`, `RoutePicker`), not `<datalist>`: the browser draws that one out of place and in its own colors.
+- When a button removes itself, move the focus. Say what changed in a `role="status"`.
+- Routes share colors, so a picked route has its code on the line.
+- Borders of fields and switches have 3:1 against the page (`--edge`).
+- The map is not usable with a screen reader. Everything in it is also in `/rutas` and `/estaciones`.
+- Check with axe in light and dark, at 1280 and 390 px, and that nothing overflows at 320 px.
+
 ## Privacy
 
 "Usar mi ubicación" reads the position only on tap. That trip is planned with a `POST`, so the position never reaches the URL, the history, an access log or a shared link.

@@ -8,6 +8,7 @@
 	--gray-400: light-dark(oklch(0.937 0 0), oklch(0.301 0 0));
 	--gray-500: light-dark(oklch(0.836 0 0), oklch(0.39 0 0));
 	--gray-600: light-dark(oklch(0.732 0 0), oklch(0.623 0 0));
+	--gray-700: light-dark(oklch(0.636 0 0), oklch(0.65 0 0));
 	--gray-900: light-dark(oklch(0.42 0 0), oklch(0.706 0 0));
 	--gray-1000: light-dark(oklch(0.205 0 0), oklch(0.946 0 0));
 	--blue-700: light-dark(oklch(57.61% 0.2508 258.23), oklch(57.61% 0.2321 258.23));
@@ -25,7 +26,8 @@
 	--ink: var(--gray-1000);
 	--muted: var(--gray-900);
 	--rule: var(--gray-400);
-	--edge: var(--gray-500);
+	/* Borders of fields: 3:1 against the page. */
+	--edge: var(--gray-700);
 	--link: var(--blue-900);
 	--focus: light-dark(var(--blue-700), var(--blue-900));
 	--shadow-menu: 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.14)), 0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
@@ -319,7 +321,7 @@ summary::-webkit-details-marker {
 }
 .field input:hover,
 .when-inputs input:hover {
-	border-color: var(--gray-600);
+	border-color: var(--gray-900);
 }
 .field input::placeholder {
 	color: var(--muted);
@@ -600,7 +602,7 @@ small {
 	white-space: nowrap;
 }
 .choice:hover {
-	border-color: var(--gray-600);
+	border-color: var(--gray-900);
 }
 .notice {
 	display: flex;
@@ -1073,7 +1075,7 @@ details[open] > summary > .icon:last-child {
 	appearance: none;
 	width: 2.25rem;
 	height: 1.25rem;
-	border: 1px solid var(--gray-600);
+	border: 1px solid var(--gray-700);
 	border-radius: 1rem;
 	background: var(--sunk);
 	cursor: pointer;
@@ -1096,6 +1098,15 @@ details[open] > summary > .icon:last-child {
 	background: var(--panel);
 	transform: translateX(1rem);
 }
+@media (forced-colors: active) {
+	[role="switch"] {
+		appearance: auto;
+		width: auto;
+	}
+	[role="switch"]::before {
+		content: none;
+	}
+}
 .picker {
 	margin-top: 1rem;
 	padding-top: 1rem;
@@ -1109,18 +1120,45 @@ details[open] > summary > .icon:last-child {
 	margin-top: 1rem;
 }
 .picker form {
-	display: flex;
-	gap: 0.5rem;
 	margin-top: 0.75rem;
 }
-.picker form input {
+.picker form label {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.picker-field {
+	position: relative;
+	display: flex;
+	gap: 0.5rem;
+}
+.picker-field input {
 	flex: 1;
 	min-width: 0;
-	min-height: 2.5rem;
+	height: 3rem;
 	padding: 0 0.75rem;
 	border: 1px solid var(--edge);
 	border-radius: 6px;
 	background: var(--panel);
+}
+.picker-field input::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+.picker-field .quiet {
+	min-height: 3rem;
+}
+.picker-field .options {
+	top: 100%;
+	left: 0;
+}
+.picker-field .plate {
+	flex: none;
+	min-width: 4rem;
+}
+.wrong:not(:empty) {
+	margin-top: 0.5rem;
 }
 .picked {
 	display: flex;

@@ -1,9 +1,10 @@
 "use client";
 
-import { lazy, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Freshness, Vehicle } from "transmilenio";
 import { LAYERS, mapHref, MAX_ROUTES, type LayerId, type MapData, type MapSource, type MapView } from "@/lib/map";
 import { Copy } from "./Copy";
+import { RoutePicker, type RouteChoice } from "./RoutePicker";
 import { Stage } from "./Stage";
 import { DataTime, Plate } from "./signs";
 import { usePoll } from "./useLive";
@@ -13,7 +14,7 @@ const NetworkMap = lazy(() => import("./NetworkMap"));
 interface Props {
 	site: string;
 	initial: MapView;
-	routes: { route: string; name: string; color: string }[];
+	routes: RouteChoice[];
 	areas: string[];
 	counts: Partial<Record<LayerId, number>>;
 	head: ReactNode;
@@ -34,8 +35,8 @@ export function MapExplorer({ site, initial, routes, areas, counts, head, foot }
 	const [data, setData] = useState<Partial<Record<MapSource, MapData>>>({});
 	const [failed, setFailed] = useState<MapSource[]>([]);
 	const [picked, setPicked] = useState<{ key: string; data: MapData | null } | null>(null);
-	const [typed, setTyped] = useState("");
-	const [wrong, setWrong] = useState("");
+	const [said, setSaid] = useState("");
+	const field = useRef<HTMLInputElement>(null);
 	const asked = useRef(new Set<MapSource>());
 
 	const href = mapHref(view);
@@ -84,18 +85,18 @@ export function MapExplorer({ site, initial, routes, areas, counts, head, foot }
 	}, [wantsBuses, fleet, view]);
 
 	const toggle = (id: LayerId) => setView((v) => ({ ...v, on: v.on.includes(id) ? v.on.filter((x) => x !== id) : [...v.on, id] }));
-	function add(e: FormEvent) {
-		e.preventDefault();
-		const code = typed.trim().toLowerCase();
-		const found = routes.find((r) => r.route.toLowerCase() === code)?.route;
-		if (!code) return;
-		if (!found) return setWrong(`No encontramos la ruta «${typed.trim()}».`);
-		if (view.routes.length >= MAX_ROUTES) return setWrong(`Puedes elegir hasta ${MAX_ROUTES} rutas.`);
-		setWrong("");
-		setTyped("");
-		if (view.routes.includes(found)) return;
+	function add(code: string) {
+		if (view.routes.includes(code)) return `La ruta ${code} ya está en tu mapa.`;
+		if (view.routes.length >= MAX_ROUTES) return `Puedes elegir hasta ${MAX_ROUTES} rutas. Quita una para agregar otra.`;
 		// The first choice turns the other routes off, or it would be lost among them.
-		setView((v) => ({ ...v, routes: [...v.routes, found], on: v.routes.length ? v.on : v.on.filter((id) => !LAYERS.find((l) => l.id === id)?.systems) }));
+		setView((v) => ({ ...v, routes: [...v.routes, code], on: v.routes.length ? v.on : v.on.filter((id) => !LAYERS.find((l) => l.id === id)?.systems) }));
+		setSaid(`Agregaste la ruta ${code}.`);
+	}
+	function remove(code: string) {
+		setView((v) => ({ ...v, routes: v.routes.filter((r) => r !== code) }));
+		setSaid(`Quitaste la ruta ${code}.`);
+		// The button is gone: without this the keyboard goes back to the top of the page.
+		field.current?.focus();
 	}
 	const loading = LAYERS.filter((l) => l.source && view.on.includes(l.id) && !data[l.source] && !failed.includes(l.source));
 
@@ -150,28 +151,16 @@ export function MapExplorer({ site, initial, routes, areas, counts, head, foot }
 				<section className="picker">
 					<h2>Arma un mapa con tus rutas</h2>
 					<p>Agrega rutas de TransMilenio o SITP y comparte el link.</p>
-					<form onSubmit={add}>
-						<input list="route-codes" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Código de la ruta" aria-describedby="route-wrong" placeholder="B11, 291…" autoComplete="off" autoCapitalize="characters" maxLength={20} />
-						<datalist id="route-codes">
-							{routes.map((r) => (
-								<option key={r.route} value={r.route}>
-									{r.name}
-								</option>
-							))}
-						</datalist>
-						<button type="submit" className="quiet">
-							Agregar
-						</button>
-					</form>
-					<p id="route-wrong" role="alert">
-						{wrong}
+					<RoutePicker routes={routes} input={field} onAdd={add} />
+					<p className="sr" role="status">
+						{said}
 					</p>
 					{view.routes.length > 0 && (
 						<>
-							<ul className="picked">
+							<ul className="picked" aria-label="Rutas de tu mapa">
 								{view.routes.map((code) => (
 									<li key={code}>
-										<button type="button" onClick={() => setView((v) => ({ ...v, routes: v.routes.filter((r) => r !== code) }))} aria-label={`Quitar la ruta ${code}`}>
+										<button type="button" onClick={() => remove(code)} aria-label={`Quitar la ruta ${code}`}>
 											<Plate code={code} color={routes.find((r) => r.route === code)?.color ?? ""} />
 											<span aria-hidden="true">×</span>
 										</button>

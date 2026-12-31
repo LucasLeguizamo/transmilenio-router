@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clock, clockAt, distance, duration, googleMapsRoute, routeHref, routePaint, stopHref, stopId, tripHref } from "@/lib/format";
 import { publicError } from "@/lib/http";
 import { mapHref, parseMap } from "@/lib/map";
+import { findRoutes } from "@/components/RoutePicker";
 import { openApi, parsePage, queries } from "@/lib/schema";
 
 const lum = (hex: string) => {
@@ -36,6 +37,11 @@ describe("format", () => {
 		expect(read(mapHref({ on: [], routes: [], area: "" })).on).toEqual([]);
 		expect(read("/mapa").on).toEqual(["trunk", "cable", "portals", "stations"]);
 		expect(read("/mapa?rutas=b11,nope,B11&localidad=x")).toEqual({ on: [], routes: ["B11"], area: "" });
+	});
+	it("suggests routes by code, then by where they go", () => {
+		const routes = ["B1:Portal Norte", "B12:P. Norte", "291:Suba Américas", "C25:Portal Suba"].map((r) => ({ route: r.split(":")[0], name: r.split(":")[1], color: "" }));
+		const codes = (q: string) => findRoutes(routes, q).map((r) => r.route);
+		expect([codes("b1"), codes("americas"), codes("suba"), codes("su"), codes(" ")]).toEqual([["B1", "B12"], ["291"], ["291", "C25"], [], []]);
 	});
 	it("fits a route in the points that Google Maps accepts", () => {
 		const q = new URL(googleMapsRoute(Array.from({ length: 102 }, (_, i) => ({ lat: 4 + i / 1000, lon: -74 })))).searchParams;
