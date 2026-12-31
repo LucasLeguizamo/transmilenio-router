@@ -1,6 +1,6 @@
 // Terminal views of the contract objects. Pure functions: value in, text out.
 import type { Alert, Freshness, Place, RideLeg, StopRef, Transmilenio, TripOption, TripPlan, Vehicle } from "./contract.ts";
-import { alertsText, hour, LABELS, plural, vehiclesText, wait, where } from "./text-output.ts";
+import { alertsText, hour, LABELS, plural, stopRoutes, vehiclesText, wait, where } from "./text-output.ts";
 
 export interface Style {
 	/** Bits of color of the output: 1 means none. */
@@ -126,6 +126,7 @@ export function arrivalsView(r: Awaited<ReturnType<Transmilenio["arrivals"]>>, s
 	return [
 		`${p.bold(clean(r.stop.name))}${where(r.stop) ? `  ${p.dim(where(r.stop))}` : ""}`, state(p, r.realtime), ...(r.notice ? [p.warn(r.notice)] : []), "",
 		...(rows.length ? rows : ["  No hay buses en los próximos 90 minutos."]),
+		...stopRoutes(r.routes).flatMap((line) => ["", p.dim(wrap(clean(line), style.width, ""))]),
 		...(r.alternatives.length ? ["", "¿Buscabas otro paradero? Usa su id:", ...places(p, r.alternatives)] : []),
 	].join("\n");
 }

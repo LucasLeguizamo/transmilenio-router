@@ -14,6 +14,6 @@ export async function GET(request: Request) {
 	);
 	const { result } = JSON.parse((await response.text()).replace(/^[\s\S]*?(?=\{)/, "")) as { result: { contents: { text: string }[] } };
 	return new Response(result.contents[0].text, {
-		headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": CSP, "X-Frame-Options": "SAMEORIGIN", "Cache-Control": "public, max-age=3600" },
+		headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": CSP, "X-Frame-Options": "SAMEORIGIN", "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=3600" },
 	});
 }

@@ -502,7 +502,7 @@ export function createFixture(): Transmilenio {
 		},
 		arrivals: async (stop, opts) => {
 			const leg = rides.find((l) => `stop:${l.board.id}` === stop) ?? rides[1];
-			return { alternatives: [], stop: leg.board, arrivals: next(leg).slice(0, opts?.limit), realtime: live() };
+			return { alternatives: [], stop: leg.board, routes: [{ routeId: leg.routeId, route: leg.route, system: leg.system, color: leg.color, headsign: leg.headsign }], arrivals: next(leg).slice(0, opts?.limit), realtime: live() };
 		},
 		vehicles: async () => ({
 			realtime: live(),

@@ -50,12 +50,16 @@ export function placesText(query: string, list: Place[]): string {
 	return list.length ? [`Lugares para "${query}":`, ...listPlaces(list)].join("\n") : `No encontré lugares para "${query}".`;
 }
 
-export function arrivalsText({ stop, arrivals, realtime, alternatives, notice }: Awaited<ReturnType<Transmilenio["arrivals"]>>): string {
+/** Codes of the routes of a stop, each one once. */
+export const stopRoutes = (routes: { route: string }[]) => (routes.length ? [`Rutas que paran aquí: ${[...new Set(routes.map((r) => r.route))].join(", ")}.`] : []);
+
+export function arrivalsText({ stop, arrivals, routes, realtime, alternatives, notice }: Awaited<ReturnType<Transmilenio["arrivals"]>>): string {
 	const rows = arrivals.map((a) => `- ${a.route} hacia ${a.headsign}: ${wait(a.min)} (${hour(a.at)}, ${a.basis === "live" ? "en vivo" : "programado"})`);
 	return [
 		`Próximos buses en ${place(stop)} [stop:${stop.id}]:`,
 		...(alternatives.length ? ["Otros paraderos con nombre parecido:", ...listPlaces(alternatives)] : []),
 		"", freshness(realtime), ...(notice ? [notice] : []), ...(rows.length ? rows : ["No hay buses en los próximos 90 minutos."]),
+		...stopRoutes(routes),
 	].join("\n");
 }
 

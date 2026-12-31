@@ -158,13 +158,22 @@ export interface Alert {
 export interface Transmilenio {
 	searchPlaces(query: string, limit?: number): Promise<Place[]>;
 	planTrip(req: TripRequest): Promise<TripPlan>;
-	/** `alternatives` are other stops with a similar name. `notice` warns about an estimated timetable. */
-	arrivals(stop: string, opts?: { route?: string; limit?: number }): Promise<{ stop: StopRef; arrivals: Arrival[]; realtime: Freshness; alternatives: Place[]; notice?: string }>;
+	/** `routes` are all that stop here, running now or not. `alternatives` are other stops with a similar name. `notice` warns about an estimated timetable. */
+	arrivals(stop: string, opts?: { route?: string; limit?: number }): Promise<{ stop: StopRef; arrivals: Arrival[]; routes: StopRoute[]; realtime: Freshness; alternatives: Place[]; notice?: string }>;
 	vehicles(filter?: { route?: string; bbox?: [w: number, s: number, e: number, n: number]; near?: { lat: number; lon: number; radiusM: number } }): Promise<{ vehicles: Vehicle[]; realtime: Freshness }>;
 	alerts(filter?: { route?: string; stop?: string }): Promise<{ alerts: Alert[]; realtime: Freshness }>;
 	route(code: string): Promise<{ routeId: string; route: string; name: string; system: System; color: string; directions: { routeId: string; headsign: string; stops: StopRef[]; geometry: LonLat[] }[] }>;
 	/** Every station and route, for indexes and sitemaps. */
 	network(): Promise<{ stations: Place[]; routes: RouteSummary[]; feed: string }>;
+}
+
+export interface StopRoute {
+	routeId: string;
+	/** Code on the sign of the bus. */
+	route: string;
+	system: System;
+	color: string;
+	headsign: string;
 }
 
 export interface RouteSummary {

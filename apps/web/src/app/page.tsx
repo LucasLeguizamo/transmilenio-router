@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import type { TripPlan } from "transmilenio";
+import { JsonLd } from "@/components/JsonLd";
 import { Planner } from "@/components/Planner";
 import { tm } from "@/lib/core";
 import { today } from "@/lib/format";
 import { publicError } from "@/lib/http";
 import { parsePage } from "@/lib/schema";
+import { SITE, siteUrl } from "@/lib/site";
 
 export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
 	const q = parsePage(await searchParams);
@@ -31,5 +33,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 		}
 	}
 	const now = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
-	return <Planner query={query} plan={plan} error={error} today={today()} now={now} />;
+	return (
+		<>
+			{!plan && <JsonLd data={{ "@type": "WebSite", name: SITE, url: await siteUrl(), inLanguage: "es-CO" }} />}
+			<Planner query={query} plan={plan} error={error} today={today()} now={now} />
+		</>
+	);
 }

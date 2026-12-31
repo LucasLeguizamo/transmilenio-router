@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Copy } from "@/components/Copy";
 import { McpDemo } from "@/components/McpDemo";
 import { Footer } from "@/components/Planner";
-import { siteUrl } from "@/lib/site";
+import { pageMeta, siteUrl } from "@/lib/site";
 
 const title = "Para agentes: MCP, terminal y API de TransMilenio y SITP";
 const description = "Conecta Claude, ChatGPT, Cursor o VS Code para que tu asistente te diga qué bus tomar en Bogotá, con buses en vivo y sin llave de API.";
-export const metadata: Metadata = { title, description, alternates: { canonical: "/agentes" }, openGraph: { title, description } };
+export const metadata: Metadata = pageMeta("/agentes", title, description);
 
 export default async function Agents() {
 	const site = await siteUrl();

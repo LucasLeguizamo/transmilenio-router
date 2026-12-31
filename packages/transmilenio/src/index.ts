@@ -314,6 +314,11 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				const p = net.patterns[pattern];
 				return position < p.s.length - 1 && (!only || only.has(net.routes[p.r].id));
 			});
+			const routes = [...new Map(calls.map(([pattern, position]) => {
+				const r = net.routes[net.patterns[pattern].r];
+				const [code, headsign] = [net.sign(pattern, position), net.headsign(pattern, position)];
+				return [`${code}>${headsign}`, { routeId: r.id, route: code, system: r.system, color: r.color, headsign }];
+			})).values()].sort((a, b) => a.route.localeCompare(b.route, "es", { numeric: true }));
 			const now = nowS();
 			const { date, seconds } = bogota(now);
 			const [{ fresh: official, tracks, gone }, cancelled] = await Promise.all([fleet(date), realtime.cancelled(net, date)]);
@@ -353,7 +358,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				for (const [a, b, headway] of headways) for (let start = a, n = 0; start < b && n < 2000; start += headway, n++) add(start, start + p.t[position]);
 			}
 			const count = Math.min(Math.max(1, Math.floor(limit) || 10), 50);
-			return { stop: net.stopRef(index), arrivals: out.sort((a, b) => a.at.localeCompare(b.at) || a.route.localeCompare(b.route)).slice(0, count), realtime: fresh, alternatives, ...(serviceDay(net.services, date).estimated ? { notice: estimatedNotice(date) } : {}) };
+			return { stop: net.stopRef(index), arrivals: out.sort((a, b) => a.at.localeCompare(b.at) || a.route.localeCompare(b.route)).slice(0, count), routes, realtime: fresh, alternatives, ...(serviceDay(net.services, date).estimated ? { notice: estimatedNotice(date) } : {}) };
 		},
 
 		async vehicles({ route, bbox, near } = {}) {

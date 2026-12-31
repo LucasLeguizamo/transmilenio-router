@@ -17,6 +17,8 @@ Arrivals say basis "live" or "scheduled". Never present a scheduled time as live
 
 ## Pages
 - [Install guide](${site}/agentes): Claude, ChatGPT, Cursor, VS Code, terminal
+- [Routes](${site}/rutas): every route. One route is /ruta/{code in lowercase}, for example ${site}/ruta/b11
+- [Stations](${site}/estaciones): every station, with its routes and next buses
 - [Sitemap](${site}/sitemap.xml): every station and route
 
 ## Data
