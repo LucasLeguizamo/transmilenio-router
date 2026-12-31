@@ -73,6 +73,19 @@ test("trips carry live buses that the rider can still catch", async () => {
 	assert.ok(ride?.type === "ride" && ride.live?.[0].vehicleId === "bus7" && ride.live[0].basis === "live");
 });
 
+test("SITP street buses are live at the stop and in the trip, like TransMilenio", async () => {
+	const route = net.routeById("14071")!; // A610-H610
+	const { s } = net.patterns[route.patterns[0]];
+	const [from, next, board, alight] = [14, 15, 20, 28].map((i) => net.stops[s[i]]);
+	const street: Bus = { id: "sitp", routeId: route.id, stopId: from.id, sequence: 15, at: NOW, lat: (from.lat + next.lat) / 2, lon: (from.lon + next.lon) / 2 };
+	const { tm } = engine({ "positions.pb": positions(NOW, [street]) });
+	const { arrivals } = await tm.arrivals(`stop:${board.id}`, { limit: 30 });
+	assert.ok(arrivals.some((a) => a.vehicleId === "sitp" && a.system === "zonal" && a.basis === "live"));
+	const plan = await tm.planTrip({ origin: `stop:${board.id}`, destination: `stop:${alight.id}`, date: DATE, time: "10:00" });
+	const rides = plan.options.flatMap((o) => o.legs.flatMap((l) => (l.type === "ride" && l.routeId === route.id ? [l] : [])));
+	assert.ok(rides.some((r) => r.live?.some((a) => a.vehicleId === "sitp")), "the trip shows the live SITP bus");
+});
+
 test("an old feed is stale: nothing in it is shown as live", async () => {
 	const { tm } = engine({ "positions.pb": positions(NOW - 600, [bus(7, 0.5, { at: NOW - 600 })]) });
 	const { arrivals, realtime } = await tm.arrivals(`stop:${stop(9).id}`, { route: "B16" });

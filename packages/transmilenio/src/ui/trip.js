@@ -94,7 +94,7 @@ function map(option, buses) {
 	const height = Math.max(140, spanY * scale + 2 * pad);
 	const at = ([lon, lat]) => [width / 2 + (lon - (west + east) / 2) * scale, height / 2 - (lat - (south + north) / 2) * scale];
 	const path = (line) => line.map((p, i) => `${i ? "L" : "M"}${at(p).map((n) => n.toFixed(1)).join(" ")}`).join("");
-	const layers = [[], [], []];
+	const layers = [[], [], [], []]; // lines, stops, buses, names
 	const named = [];
 	for (const leg of legs) {
 		const d = path(leg.geometry);
@@ -103,11 +103,15 @@ function map(option, buses) {
 		for (const stop of leg.stops ?? []) { const [x, y] = at([stop.lon, stop.lat]); layers[1].push(h("circle", { cx: x, cy: y, r: 2.2, fill: "var(--bg)" })); }
 		for (const stop of [leg.board, leg.alight]) {
 			const [x, y] = at([stop.lon, stop.lat]);
-			const left = x > width * 0.6;
+			// The name goes on the side the line does not take, if there is room for it.
+			const near = stop === leg.board ? leg.stops?.[1] : leg.stops?.at(-2);
+			const room = stop.name.length * 7 + 12;
+			const left = x + room > width || (x > room && near && at([near.lon, near.lat])[0] > x + 4);
 			// Two stops of one transfer are almost the same spot: one name is enough.
 			const crowded = named.some(([a, b]) => Math.abs(a - x) < 90 && Math.abs(b - y) < 14);
 			if (!crowded) named.push([x, y]);
-			layers[1].push(h("circle", { cx: x, cy: y, r: 6, fill: "var(--bg)", stroke: leg.color, "stroke-width": 4 }), crowded ? "" : h("text", { x: x + (left ? -12 : 12), y: y + 4, "text-anchor": left ? "end" : "start", fill: "var(--ink)", stroke: "var(--soft)", "stroke-width": 4, "paint-order": "stroke" }, stop.name));
+			layers[1].push(h("circle", { cx: x, cy: y, r: 6, fill: "var(--bg)", stroke: leg.color, "stroke-width": 4 }));
+			if (!crowded) layers[3].push(h("text", { x: x + (left ? -12 : 12), y: y + 4, "text-anchor": left ? "end" : "start", fill: "var(--ink)", stroke: "var(--soft)", "stroke-width": 4, "paint-order": "stroke" }, stop.name));
 		}
 	}
 	const colors = new Map(rides(option).map((r) => [r.routeId, r.color]));
