@@ -1,201 +1,83 @@
-# TransMilenio MCP
+# transmilenio-router
 
-An MCP server for calculating TransMilenio (Bogotá BRT + SITP buses) routes, exposed with interactive UI for AI clients.
+**How do I get there by TransMilenio?** Trips on TransMilenio, SITP and TransMiCable (Bogotá, Colombia) with live buses, from the web, your terminal or your AI assistant. No API key.
 
-[![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[Español](README.es.md) · [MCP](docs/mcp.md) · [Command line](docs/cli.md) · [Engine](docs/engine.md) · [Contributing](CONTRIBUTING.md)
 
-## What It Does
+[![CI](https://github.com/LucasLeguizamo/transmilenio-router/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasLeguizamo/transmilenio-router/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 
-Connect this MCP server to Claude, ChatGPT, Cursor, or any MCP-compatible AI client. Ask about TransMilenio routes, and get:
+![The web planner: a trip from San Felipe to the Santafé mall on route B11, with live buses on the map](docs/assets/web-trip-desktop-light.jpg)
 
-- **Route planning** with step-by-step directions and an interactive map
-- **Stop finding** by name, location, or route
-- **Live arrivals** at any station
-- **Service alerts** for delays and disruptions
+> "Estoy en San Felipe y quiero llegar al centro comercial Santa Fe": walk 13 minutes to Héroes, take the B11 at car B, door 4 or 6, get off at Calle 187. The next one comes in 20 minutes.
 
-The UI renders in hosts that support [MCP Apps](https://vercel.com/kb/guide/ai-sdk-mcp-apps).
+## Use it
 
-## Demo
+### In your AI assistant
 
-Route map UI rendered from fixture data (Portal Norte → Museo Nacional):
-
-![Route map preview](docs/assets/route-map.png)
-
-Local demo host: `pnpm dev` then open `/demo` (requires `OPENAI_API_KEY` and `CROMA_API_KEY`).
-
-## Quickstart
-
-### 1. Get a Croma API Key
-
-This server uses the [Croma API](https://usecroma.com) for TransMilenio data.
-
-1. Sign up at https://usecroma.com
-2. Create an API key
-3. Set the environment variable:
-
-```bash
-export CROMA_API_KEY=your_key_here
+```json
+{ "mcpServers": { "transmilenio": { "command": "npx", "args": ["-y", "transmilenio", "mcp"] } } }
 ```
 
-### 2. Install and Run
+In Claude Code: `claude mcp add transmilenio -- npx -y transmilenio mcp`. Then ask how to get somewhere in Bogotá. Hosts with MCP Apps show the trip as an interactive view, and the others get clear text.
+
+<img src="docs/assets/mcp-trip.jpg" width="480" alt="The trip view inside an assistant: three options, a map with live buses and the steps of the trip">
+
+### In your terminal
+
+```bash
+npx transmilenio ruta "San Felipe" "Centro Comercial Santa Fe"
+npx transmilenio llegadas "Avenida Chile" --ruta B16 --watch
+```
+
+<img src="docs/assets/cli.jpg" width="560" alt="Terminal output with the same trip and the next buses at Avenida Chile">
+
+### On the web
 
 ```bash
 git clone https://github.com/LucasLeguizamo/transmilenio-router
-cd transmilenio-router
-pnpm install
-pnpm network:sync --estimate   # projected Croma credits (no key)
-pnpm network:sync              # local stop/route graph (gitignored; needs key)
-pnpm dev
+cd transmilenio-router && pnpm install && pnpm dev
 ```
 
-The MCP server runs at `http://localhost:3000/api/mcp`.  
-`plan_route` uses the synced network for search; Croma remains the source for live arrivals/alerts. See [docs/network-sync.md](docs/network-sync.md).
+Open http://localhost:3000. The same server has a [JSON API](http://localhost:3000/api/v1/openapi.json) and an MCP endpoint at `/api/mcp`.
 
-### 3. Connect to Your AI Client
+### In your code
 
-#### Claude Desktop
+```ts
+import { createTransmilenio } from "transmilenio";
 
-Add to your Claude config (`~/Library/Application Support/Claude/claude_desktop_config.json`):
-
-```json
-{
-  "mcpServers": {
-    "transmilenio": {
-      "command": "npx",
-      "args": ["-y", "tsx", "/path/to/transmilenio-mcp/src/lib/mcp/server.ts"],
-      "env": {
-        "CROMA_API_KEY": "your_key_here"
-      }
-    }
-  }
-}
+const plan = await createTransmilenio().planTrip({ origin: "San Felipe", destination: "Centro Comercial Santa Fe" });
 ```
 
-#### Cursor
+## Why you can trust an answer
 
-Add to your Cursor MCP settings:
+- **It never invents data.** Live and scheduled times are always told apart. If the live feed is old or down, the answer says so and shows the timetable.
+- **It asks when a place is ambiguous.** "Santa Fe" is a neighborhood downtown and a mall in the north. Every surface shows the other readings.
+- **It keeps your trip private.** Places are searched locally and your trip is not stored or sent to a geocoder. On the web, the map loads its tiles from OpenFreeMap, which can see the area you look at.
 
-```json
-{
-  "transmilenio": {
-    "url": "http://localhost:3000/api/mcp"
-  }
-}
+## How it works
+
+```mermaid
+flowchart LR
+  G[Official GTFS] --> E[packages/transmilenio]
+  O[OpenStreetMap] --> E
+  R[Live GTFS Realtime] --> E
+  E --> C[CLI]
+  E --> M[MCP server]
+  E --> W[apps/web: site, API, hosted MCP]
 ```
 
-#### Vercel AI SDK
+One core does the work and every surface shows the same answer. [The engine page](docs/engine.md) explains the routing, how live arrivals are estimated, how accurate they are, and the limits.
 
-```typescript
-import { experimental_createMCPClient } from "ai";
+## Data and licenses
 
-const client = await experimental_createMCPClient({
-  url: "http://localhost:3000/api/mcp",
-});
+| What | Source | License |
+|---|---|---|
+| Code | This repository | [MIT](LICENSE) |
+| Schedules, stops, live buses | [TransMilenio S.A.](https://datosabiertos-transmilenio.hub.arcgis.com/) | CC-BY-SA-4.0 |
+| Places and streets | [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
+| Map on the web | [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, OpenStreetMap | See each source |
+| Fonts on the web | Overpass and Doto | OFL 1.1 |
 
-const tools = await client.tools();
-```
+[Croma](https://croma.run) is an optional paid fallback for live arrivals. Its data is not in this repository.
 
-## Available Tools
-
-| Tool | Description |
-|------|-------------|
-| `plan_route` | Plan a route between two locations with map and directions |
-| `find_stops` | Find TransMilenio/SITP stops by name, location, or route |
-| `stop_arrivals` | Get live arrival times at a stop |
-| `service_alerts` | Get current service alerts and disruptions |
-
-## Example Queries
-
-- "Plan a route from Portal Norte to Museo Nacional"
-- "Find TransMilenio stations near Calle 100"
-- "When is the next bus at Portal Sur?"
-- "Are there any service alerts on route B10?"
-
-## Limitations
-
-This project uses a simplified routing algorithm based on shared routes between stops. The Croma API provides stops, routes, and live data, but not full graph-based routing.
-
-**Current limitations:**
-
-- Route planning uses heuristics, not optimal pathfinding
-- Text addresses resolve via stop name search (not full geocoding)
-- Transfer routes are limited to one transfer
-- Travel time estimates are approximations
-
-For verified routes, check the official [TransMilenio website](https://www.transmilenio.gov.co).
-
-## Development
-
-```bash
-# Install dependencies
-pnpm install
-
-# Run development server
-pnpm dev
-
-# Run verification
-pnpm verify all
-
-# Run tests
-pnpm test
-
-# Type check
-pnpm typecheck
-
-# Lint
-pnpm lint
-```
-
-### Project Structure
-
-```
-├── src/
-│   ├── lib/
-│   │   ├── croma/      # Croma API client and types
-│   │   ├── routing/    # Route planning algorithm
-│   │   └── mcp/        # MCP server and tools
-│   ├── ui/             # React UI components
-│   └── app/            # Next.js pages and API routes
-├── scripts/
-│   └── verify.ts       # Verification CLI
-├── tests/              # Test files and fixtures
-├── docs/               # Documentation
-└── .cursor/skills/     # Verification skill for agents
-```
-
-### Verification
-
-This project includes a verification skill for AI agents:
-
-```bash
-# Health check
-pnpm verify doctor
-
-# Test MCP tools
-pnpm verify mcp
-
-# Local network snapshot integrity + plan_route latency
-pnpm verify network
-
-# Render and screenshot UI
-pnpm verify ui
-
-# Run all verifications
-pnpm verify all
-```
-
-See `.cursor/skills/verify-transmilenio-mcp/` and [docs/network-sync.md](docs/network-sync.md).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## License
-
-MIT - see [LICENSE](LICENSE) for details.
-
-## Acknowledgments
-
-- [TransMilenio](https://www.transmilenio.gov.co) for the public transit system
-- [Croma](https://usecroma.com) for the API
-- [OpenStreetMap](https://www.openstreetmap.org) for map tiles
+This is an independent project. It is not affiliated with TransMilenio S.A.

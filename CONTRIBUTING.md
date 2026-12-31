@@ -1,213 +1,46 @@
-# Contributing to TransMilenio MCP
+# Contributing
 
-Thank you for your interest in contributing! This document explains how to get started.
+Thank you for helping riders in Bogotá. Issues and pull requests are welcome in English or Spanish. By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Code of Conduct
+## Set up
 
-This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you agree to uphold this code.
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+
-- pnpm 9+
-- A Croma API key (for live testing)
-
-### Setup
+You need Node 22 or later (24 to run the tests, see `.nvmrc`) and pnpm. No API key.
 
 ```bash
 git clone https://github.com/LucasLeguizamo/transmilenio-router
 cd transmilenio-router
 pnpm install
-cp .env.example .env
-# Edit .env to add your CROMA_API_KEY
+pnpm dev                                              # web on http://localhost:3000
+node packages/transmilenio/dist/cli.js ruta "Suba" "Portal Usme"
 ```
 
-### Verify Your Setup
+`pnpm install` also builds the core into `packages/transmilenio/dist`, which the web app and the CLI use. After you change the core, run `pnpm --filter transmilenio build`.
 
-```bash
-pnpm verify doctor
-```
+To try your own MCP server in Claude Code: `claude mcp add tm-dev -- node "$PWD/packages/transmilenio/dist/cli.js" mcp`.
 
-All critical checks should pass.
+## Where things are
 
-## Development Workflow
+| Path | What |
+|---|---|
+| `packages/transmilenio` | Engine, live data, places, CLI and MCP server. [How it works](docs/engine.md) |
+| `apps/web` | Site, JSON API and hosted MCP. No transit logic here. [Design](docs/ui-guidelines.md) |
+| `packages/transmilenio/src/contract.ts` | The types every surface shares |
+| `packages/transmilenio/data` | Generated data: rebuild it, do not edit it |
 
-### 1. Create a Branch
+[AGENTS.md](AGENTS.md) has the project rules, for people and for coding agents.
 
-```bash
-git checkout -b feature/your-feature-name
-```
+## A wrong place or trip
 
-### 2. Make Changes
+This is the most useful report. Tell us what you typed, what you expected and the output of the same request with `--json`. A fix comes with a test: places go in `test/places.test.ts` with their real coordinates, and trips in `test/trip.test.ts` with a fixed date.
 
-Follow the expert personas in [AGENTS.md](AGENTS.md) for domain-specific guidance.
+## Pull requests
 
-### 3. Verify Your Changes
+1. One topic per pull request, from a branch of `main`.
+2. Run `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+3. Tests never use the network. Take a small recording or build a feed with `test/helpers.ts`.
+4. Contract changes only add, and update every surface.
+5. Use [conventional commits](https://www.conventionalcommits.org) and say how you tested it. Add a screenshot if it can be seen.
 
-```bash
-pnpm verify all
-```
+Code, commits and docs are in English. Text for riders is in Colombian Spanish.
 
-This runs:
-- Health checks
-- MCP tool tests
-- UI rendering tests
-
-### 4. Run the Full Check Suite
-
-```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-```
-
-### 5. Commit and Push
-
-```bash
-git add .
-git commit -m "feat(scope): description"
-git push origin feature/your-feature-name
-```
-
-Use conventional commits:
-- `feat`: New feature
-- `fix`: Bug fix
-- `docs`: Documentation only
-- `refactor`: Code change that neither fixes a bug nor adds a feature
-- `test`: Adding or fixing tests
-- `chore`: Maintenance tasks
-
-### 6. Open a Pull Request
-
-Include:
-- What changed and why
-- How to verify the change
-- Screenshots for UI changes
-- Any limitations or known issues
-
-## Using pstack (Recommended)
-
-This project follows [pstack](https://github.com/cursor/plugins/tree/main/pstack) methodology. If you use Cursor:
-
-### Install pstack
-
-```
-/add-plugin pstack
-```
-
-### Configure pstack
-
-```
-/setup-pstack
-```
-
-### Work in poteto-mode
-
-```
-/poteto-mode <your task description>
-```
-
-### Maintain the Verification Skill
-
-After significant changes:
-
-```
-/maintain-verification-skill
-```
-
-## Project Structure
-
-```
-src/
-├── lib/
-│   ├── croma/          # Croma API client
-│   │   ├── client.ts   # API client class
-│   │   └── types.ts    # Zod schemas and types
-│   ├── routing/        # Route planning
-│   │   ├── planner.ts  # Routing algorithm
-│   │   └── types.ts    # Route plan types
-│   └── mcp/            # MCP server
-│       ├── server.ts   # Server setup
-│       └── tools.ts    # Tool implementations
-├── ui/
-│   └── components/     # React components
-└── app/                # Next.js pages
-```
-
-## Code Style
-
-### TypeScript
-
-Follow the patterns in `typescript-best-practices`:
-
-- Use discriminated unions for variants
-- Brand primitives that shouldn't mix
-- Parse external data with Zod at boundaries
-- No `as` casts without validation
-- Exhaustive switches with `never` checks
-
-### Documentation
-
-Follow `technical-writing`:
-
-- One thought per sentence
-- Use the real symbol/command name
-- Write for a tired engineer
-- Keep it dry in reference docs
-
-## Testing
-
-### Unit Tests
-
-```bash
-pnpm test
-```
-
-Tests use Vitest. Add tests in `tests/` directory.
-
-### MCP Tool Tests
-
-```bash
-pnpm verify mcp
-```
-
-By default, uses fixture data. For live API:
-
-```bash
-pnpm verify mcp --live
-```
-
-### UI Tests
-
-```bash
-pnpm verify ui
-```
-
-Requires Playwright. Install with:
-
-```bash
-npx playwright install chromium
-```
-
-## Expert Personas
-
-See [AGENTS.md](AGENTS.md) for domain experts:
-
-- **Transit Routing Expert**: Route algorithms
-- **Croma API Expert**: API integration
-- **MCP & MCP Apps Expert**: MCP server
-- **Map/Geo UX Expert**: Map rendering
-- **Accessibility Expert**: WCAG compliance
-- **Security & Privacy Expert**: Credentials and data
-
-## Need Help?
-
-- Open an issue for bugs or feature requests
-- Use discussions for questions
-- Check existing issues before creating new ones
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the MIT License.
+Your code is licensed under MIT. Do not add data from Croma or from any source that forbids redistribution.

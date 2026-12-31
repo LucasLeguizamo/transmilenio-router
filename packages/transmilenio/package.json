@@ -1,6 +1,7 @@
 {
 	"name": "transmilenio",
 	"version": "0.1.0",
+	"mcpName": "io.github.LucasLeguizamo/transmilenio",
 	"description": "Planeador de viajes de TransMilenio y SITP (Bogotá) en tiempo real: librería, CLI y servidor MCP",
 	"keywords": ["transmilenio", "sitp", "bogota", "gtfs", "gtfs-realtime", "transit", "raptor", "mcp", "mcp-server", "mcp-apps", "cli"],
 	"type": "module",

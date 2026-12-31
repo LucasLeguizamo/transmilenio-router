@@ -1,78 +1,19 @@
-# Security Policy
+# Security
 
-## Supported Versions
+Report a vulnerability in private with [GitHub's form](https://github.com/LucasLeguizamo/transmilenio-router/security/advisories/new). Please do not open a public issue. Fixes go to the latest version.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+## What is in scope
 
-## Reporting a Vulnerability
+The `transmilenio` package (library, CLI, MCP server and its views) and `apps/web`. Of most interest:
 
-If you discover a security vulnerability in this project, please report it privately.
+- Text from a feed, OpenStreetMap or a rider that runs as code in a page, a view or a terminal.
+- A request that uses unbounded time or memory.
+- A rider's location that ends up stored, logged or sent to a third party.
 
-**Do not open a public issue for security vulnerabilities.**
+Problems in the TransMilenio feeds, Croma, OpenFreeMap or an AI client belong to their owners.
 
-### How to Report
+## If you host it
 
-1. Email the maintainers directly (see repository contacts)
-2. Or use GitHub's private vulnerability reporting feature
-
-### What to Include
-
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Suggested fix (if any)
-
-### Response Timeline
-
-- **Acknowledgment**: Within 48 hours
-- **Initial assessment**: Within 1 week
-- **Fix timeline**: Depends on severity
-
-### After Reporting
-
-- We will acknowledge receipt of your report
-- We will investigate and determine the impact
-- We will work on a fix and coordinate disclosure
-- We will credit you in the release notes (unless you prefer anonymity)
-
-## Security Best Practices for Users
-
-### API Keys
-
-- Never commit API keys to the repository
-- Use environment variables (`CROMA_API_KEY`)
-- Rotate keys if you suspect compromise
-- Use separate keys for development and production
-
-### Deployment
-
-- Run behind HTTPS in production
-- Use environment variables for all secrets
-- Regularly update dependencies
-- Monitor for unusual API usage
-
-### Dependencies
-
-This project regularly audits dependencies:
-
-```bash
-pnpm audit
-```
-
-Report any concerning dependency vulnerabilities through the same process.
-
-## Scope
-
-This security policy covers:
-
-- The TransMilenio MCP server code
-- UI components
-- Build and deployment configurations
-
-It does not cover:
-
-- The Croma API (report to Croma directly)
-- Third-party MCP hosts (Claude, ChatGPT, Cursor)
-- OpenStreetMap tiles or services
+- There are no accounts and every endpoint is public and read-only. Add a rate limit at the edge: see [docs/deployment.md](docs/deployment.md).
+- `CROMA_API_KEY` is the only secret, and it is optional. Set it on the server, never in the repository.
+- A `GET` trip carries its places in the URL, so your access logs will have them. The site sends the rider's GPS position by `POST` for that reason.

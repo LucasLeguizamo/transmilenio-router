@@ -1,38 +1,13 @@
-## Why
+## What changes
 
-What problem does this PR solve? Link to any related issues.
+<!-- And why. Link the issue if there is one. A mermaid diagram helps when the flow changes. -->
 
-## What changed
+## How to test
 
-Describe the changes made.
-
-## Verification
-
-How was this tested?
-
-- [ ] `pnpm verify doctor` passes
-- [ ] `pnpm verify mcp` passes
-- [ ] `pnpm lint` passes
-- [ ] `pnpm typecheck` passes
-- [ ] `pnpm test` passes
-
-For UI changes:
-- [ ] Screenshots attached
-- [ ] Tested on mobile viewport
-- [ ] Tested in light/dark mode
-
-For MCP tool changes:
-- [ ] Tool schema is correct
-- [ ] Text response is clear
-- [ ] `_meta.ui` URL is valid
-
-## Screenshots (if applicable)
-
-Add screenshots for UI changes.
+<!-- Commands and their real output. Screenshots if it can be seen. -->
 
 ## Checklist
 
-- [ ] Code follows the project's style guidelines
-- [ ] Self-review completed
-- [ ] Documentation updated (if needed)
-- [ ] No new warnings introduced
+- [ ] `pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+- [ ] Nothing scheduled is shown as live, and ambiguous places still show their alternatives
+- [ ] Contract changes only add, and every surface is updated

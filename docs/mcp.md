@@ -1,6 +1,6 @@
 # MCP server
 
-Built on version 2 of the official TypeScript SDK. The same server runs over stdio (`npx -y transmilenio mcp`) and over Streamable HTTP (`/mcp` in `apps/web`).
+Built on version 2 of the official TypeScript SDK. The same server runs over stdio (`npx -y transmilenio mcp`) and over Streamable HTTP (`/api/mcp` in `apps/web`).
 
 ## Tools
 

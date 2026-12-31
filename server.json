@@ -1,0 +1,19 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.LucasLeguizamo/transmilenio",
+	"title": "TransMilenio y SITP",
+	"description": "Trips on TransMilenio and SITP (Bogotá) with live buses, stop arrivals and an interactive view.",
+	"version": "0.1.0",
+	"repository": { "url": "https://github.com/LucasLeguizamo/transmilenio-router", "source": "github", "subfolder": "packages/transmilenio" },
+	"packages": [
+		{
+			"registryType": "npm",
+			"identifier": "transmilenio",
+			"version": "0.1.0",
+			"runtimeHint": "npx",
+			"transport": { "type": "stdio" },
+			"packageArguments": [{ "type": "positional", "value": "mcp" }],
+			"environmentVariables": [{ "name": "CROMA_API_KEY", "description": "Optional paid fallback while the official live feed is down.", "isRequired": false, "isSecret": true }]
+		}
+	]
+}

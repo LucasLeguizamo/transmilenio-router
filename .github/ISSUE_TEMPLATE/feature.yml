@@ -1,0 +1,11 @@
+name: Idea · Feature request
+description: Algo que te haría más fácil moverte por Bogotá.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: "¿Qué necesitas hacer y qué te lo impide hoy? · What do you need, and what stops you today?" }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: "¿Cómo lo imaginas? · How do you imagine it?" }
