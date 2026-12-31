@@ -5,7 +5,7 @@ Trip planner for TransMilenio, SITP and TransMiCable (Bogotá, Colombia) with li
 Planea viajes en TransMilenio y SITP con buses en vivo, desde la terminal, desde tu asistente de IA o desde tu código.
 
 ```bash
-npx transmilenio ruta "San Felipe" "Centro Comercial Santa Fe"
+npx transmilenio trip "San Felipe" "Centro Comercial Santa Fe"
 ```
 
 ```
@@ -34,15 +34,15 @@ Needs Node 22 or later.
 
 | Command | What it does |
 |---|---|
-| `transmilenio ruta "<origen>" "<destino>"` | Plans a trip |
-| `transmilenio llegadas "<estación>" [--ruta B16] [--watch]` | Next buses at a station or stop |
-| `transmilenio buses <ruta> [--watch]` | Where the buses of a route are |
-| `transmilenio recorrido <ruta>` | Ordered stops and representative directions |
-| `transmilenio alertas` | Service alerts in force |
-| `transmilenio lugares "<texto>"` | Finds a place and its id |
+| `transmilenio trip "<origin>" "<destination>"` | Plans a trip |
+| `transmilenio arrivals "<stop>" [--route B16] [--watch]` | Next buses at a station or stop |
+| `transmilenio buses <route> [--watch]` | Where the buses of a route are |
+| `transmilenio route <route>` | Ordered stops and representative directions |
+| `transmilenio alerts` | Service alerts in force |
+| `transmilenio places "<text>"` | Finds a place and its id |
 | `transmilenio mcp` | MCP server over stdio |
 
-Installed globally it is also `tm`. Data commands take `--json`. For agent and script use, `tm ruta "San Felipe" "Centro Comercial Santa Fe" --json --resumen` returns the compact MCP itinerary. Add `--sin-en-vivo` for schedules only. [All options](https://github.com/LucasLeguizamo/transmilenio-router/blob/main/docs/cli.md).
+Installed globally it is also `tm`. Data commands take `--json`. For agent and script use, `tm trip "San Felipe" "Centro Comercial Santa Fe" --json --summary` returns the compact MCP itinerary. Add `--no-live` for schedules only. [All options](https://github.com/LucasLeguizamo/transmilenio-router/blob/main/docs/cli.md).
 
 ## MCP server
 

@@ -11,7 +11,7 @@ git clone https://github.com/LucasLeguizamo/transmilenio-router
 cd transmilenio-router
 pnpm install
 pnpm dev                                              # web on http://localhost:3000
-node packages/transmilenio/dist/cli.js ruta "Suba" "Portal Usme"
+node packages/transmilenio/dist/cli.js trip "Suba" "Portal Usme"
 ```
 
 `pnpm install` also builds the core into `packages/transmilenio/dist`, which the web app and the CLI use. After you change the core, run `pnpm --filter transmilenio build`.

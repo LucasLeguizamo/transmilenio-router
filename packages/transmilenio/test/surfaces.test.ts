@@ -14,7 +14,7 @@ const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const OFFLINE = ["--import", new URL("./no-network.mjs", import.meta.url).href, CLI];
 const cli = (...args: string[]) => spawnSync(process.execPath, [...OFFLINE, ...args], { encoding: "utf8", env: { PATH: process.env.PATH } });
 const golden = { origin: "San Felipe", destination: "Centro Comercial Santa Fe", date: "2027-01-20", time: "10:00" };
-const goldenArgs = ["ruta", golden.origin, golden.destination, "--fecha", golden.date, "--hora", golden.time];
+const goldenArgs = ["trip", golden.origin, golden.destination, "--date", golden.date, "--time", golden.time];
 
 test("MCP over stdio: tools, a trip, an ambiguous place, an error and the views", async () => {
 	const client = new Client({ name: "test", version: "1.0.0" });
@@ -79,20 +79,20 @@ test("CLI: a trip as text and as JSON", () => {
 	assert.ok(!text.stdout.includes("\u001b"), "no colors in a pipe");
 	const json = JSON.parse(cli(...goldenArgs, "--json").stdout) as TripPlan;
 	assert.ok(json.options[0].legs.length && json.destinationAlternatives.length);
-	const compact = cli(...goldenArgs, "--json", "--resumen", "--sin-en-vivo");
+	const compact = cli(...goldenArgs, "--json", "--summary", "--no-live");
 	assert.equal(compact.status, 0, compact.stderr);
 	assert.ok(!compact.stdout.includes("geometry"));
 	assert.ok(compact.stdout.includes("stopCount"));
 	assert.ok(compact.stdout.length < JSON.stringify(json).length);
-	const unknown = cli("ruta", "zzqqxx", golden.destination, "--json");
+	const unknown = cli("trip", "zzqqxx", golden.destination, "--json");
 	assert.equal(JSON.parse(unknown.stderr).code, "place_not_found");
-	const route = cli("recorrido", "B18", "--json");
+	const route = cli("route", "B18", "--json");
 	assert.equal(route.status, 0, route.stderr);
 	assert.ok(JSON.parse(route.stdout).directions[0].stops.length);
 });
 
 test("CLI: exit codes, and problems go to stderr", () => {
-	for (const [args, status] of [[[], 2], [["nada"], 2], [["ruta", "a"], 2], [["ruta", "a", "b", "--watch"], 2], [["llegadas", "x", "--limite", "0"], 2], [["--foo"], 2], [["toString"], 2], [["buses", "ZZ9"], 1], [["alertas"], 1], [["--help"], 0]] as const) {
+	for (const [args, status] of [[[], 2], [["ruta"], 2], [["trip", "a"], 2], [["trip", "a", "b", "--watch"], 2], [["arrivals", "x", "--limit", "0"], 2], [["--foo"], 2], [["toString"], 2], [["buses", "ZZ9"], 1], [["alerts"], 1], [["--help"], 0]] as const) {
 		const run = cli(...args);
 		assert.equal(run.status, status, `${args.join(" ")}: ${run.stderr}`);
 		if (status === 2) assert.ok(!run.stdout && run.stderr, args.join(" "));

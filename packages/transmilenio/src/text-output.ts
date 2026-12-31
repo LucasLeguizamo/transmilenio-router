@@ -36,7 +36,7 @@ export function optionText(o: TripOption, i: number): string[] {
 }
 
 export function tripText(p: TripPlan): string {
-	const out = [`Origen: ${p.origin.name} (${p.origin.detail}) [${p.origin.id}]`, `Destino: ${p.destination.name} (${p.destination.detail}) [${p.destination.id}]`, `Viaje el ${p.date} desde las ${p.time}. Horarios del itinerario programados.`];
+	const out = [`Origen: ${p.origin.name} (${p.origin.detail}) [${p.origin.id}]`, `Destino: ${p.destination.name} (${p.destination.detail}) [${p.destination.id}]`, `Viaje el ${p.date} desde las ${p.time}.${p.options.some((o) => o.basis === "live") ? "" : " Horarios del itinerario programados."}`];
 	for (const [name, list] of [["origen", p.originAlternatives], ["destino", p.destinationAlternatives]] as const)
 		if (list.length) out.push("", `Si el ${name} es otro lugar, pide el viaje de nuevo con su id:`, ...listPlaces(list));
 	p.options.forEach((o, i) => { out.push("", ...optionText(o, i)); });

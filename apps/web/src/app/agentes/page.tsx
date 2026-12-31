@@ -68,7 +68,7 @@ export default async function Agents() {
 				<section>
 					<h2>En la terminal</h2>
 					<p>Necesitas Node.js 22 o más nuevo.</p>
-					<Copy text='npx transmilenio ruta "San Felipe" "Centro Comercial Santa Fe"' what="el comando" />
+					<Copy text='npx transmilenio trip "San Felipe" "Centro Comercial Santa Fe"' what="el comando" />
 				</section>
 				<section>
 					<h2>API JSON</h2>

@@ -100,7 +100,7 @@ export function tripView(plan: TripPlan, style: Style, selected = 0): string {
 		out.push("");
 		if (chosen.date) out.push(p.warn(`Sale el ${chosen.date}`), "");
 		out.push(...diagram(p, style, plan, chosen), "");
-		if (plan.options.length > 1) out.push(p.dim(`Otra opción: agrega --opcion ${selected === 0 ? 2 : 1}`));
+		if (plan.options.length > 1) out.push(p.dim(`Otra opción: agrega --option ${selected === 0 ? 2 : 1}`));
 	}
 	for (const [title, list] of [["¿Sales de otro lugar? Usa su id como origen:", plan.originAlternatives], ["¿Vas a otro lugar? Usa su id como destino:", plan.destinationAlternatives]] as const)
 		if (list.length) out.push("", title, ...places(p, list));
