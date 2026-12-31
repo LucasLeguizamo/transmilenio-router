@@ -1,7 +1,22 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-	serverExternalPackages: ["@modelcontextprotocol/sdk"],
+	transpilePackages: ["transmilenio"],
+	agentRules: false,
+	poweredByHeader: false,
+	headers: async () => [
+		{
+			source: "/:path*",
+			headers: [
+				{ key: "X-Content-Type-Options", value: "nosniff" },
+				{ key: "X-Frame-Options", value: "DENY" },
+				// A trip lives in the URL, and a trip can say where somebody lives.
+				{ key: "Referrer-Policy", value: "same-origin" },
+				{ key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
+				{ key: "Strict-Transport-Security", value: "max-age=63072000" },
+			],
+		},
+	],
 };
 
 export default nextConfig;

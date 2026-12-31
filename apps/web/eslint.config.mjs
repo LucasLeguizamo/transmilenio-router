@@ -1,54 +1,12 @@
 import js from "@eslint/js";
-import tsPlugin from "@typescript-eslint/eslint-plugin";
-import tsParser from "@typescript-eslint/parser";
-import nextPlugin from "@next/eslint-plugin-next";
+import next from "@next/eslint-plugin-next";
+import hooks from "eslint-plugin-react-hooks";
+import ts from "typescript-eslint";
 
-export default [
+export default ts.config(
+	{ ignores: [".next/**", "next-env.d.ts"] },
 	js.configs.recommended,
-	{
-		files: ["**/*.ts", "**/*.tsx"],
-		languageOptions: {
-			parser: tsParser,
-			parserOptions: {
-				ecmaVersion: "latest",
-				sourceType: "module",
-			},
-			globals: {
-				console: "readonly",
-				process: "readonly",
-				fetch: "readonly",
-				Response: "readonly",
-				Request: "readonly",
-				URL: "readonly",
-				URLSearchParams: "readonly",
-				setTimeout: "readonly",
-				clearTimeout: "readonly",
-			},
-		},
-		plugins: {
-			"@typescript-eslint": tsPlugin,
-			"@next/next": nextPlugin,
-		},
-		rules: {
-			...tsPlugin.configs.recommended.rules,
-			"@typescript-eslint/no-unused-vars": [
-				"error",
-				{ argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
-			],
-			"@typescript-eslint/no-explicit-any": "warn",
-			"no-undef": "off",
-			"no-redeclare": "off",
-			"@typescript-eslint/no-redeclare": "off",
-			"no-useless-assignment": "off",
-		},
-	},
-	{
-		ignores: [
-			".next/**",
-			"node_modules/**",
-			"dist/**",
-			"coverage/**",
-			"next-env.d.ts",
-		],
-	},
-];
+	...ts.configs.recommended,
+	next.configs["core-web-vitals"],
+	hooks.configs.flat["recommended-latest"],
+);
