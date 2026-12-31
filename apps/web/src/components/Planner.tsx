@@ -330,6 +330,8 @@ export function Footer() {
 				(ODbL).
 			</p>
 			<nav aria-label="Más">
+				<Link href="/rutas">Rutas</Link>
+				<Link href="/estaciones">Estaciones</Link>
 				<Link href="/agentes">Para agentes</Link>
 				<a href="https://github.com/LucasLeguizamo/transmilenio-router" rel="noreferrer">
 					Código

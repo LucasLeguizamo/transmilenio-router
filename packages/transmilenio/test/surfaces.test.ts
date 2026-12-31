@@ -89,6 +89,8 @@ test("CLI: a trip as text and as JSON", () => {
 	const route = cli("route", "B18", "--json");
 	assert.equal(route.status, 0, route.stderr);
 	assert.ok(JSON.parse(route.stdout).directions[0].stops.length);
+	const { routes } = JSON.parse(cli("arrivals", "Calle 72", "--json", "--limit", "1").stdout) as { routes: { route: string; headsign: string }[] };
+	assert.ok(routes.some((r) => r.route === "B18") && new Set(routes.map((r) => `${r.route}>${r.headsign}`)).size === routes.length, "every route of the station, once per direction");
 });
 
 test("CLI: exit codes, and problems go to stderr", () => {
@@ -111,5 +113,5 @@ test("terminal views fit the width, and feed text cannot control the terminal", 
 	assert.match(tripText(plan), /TransMilenio S\.A\. \(CC-BY-SA-4\.0\)/);
 	assert.match(vehiclesView("B18", { vehicles: [], realtime: { status: "stale" } }, new Map(), { depth: 1, width: 80 }), /atrasados/);
 	const stop = { id: "1", name: "X", lat: 0, lon: 0 };
-	assert.match(arrivalsView({ stop, arrivals: [], realtime: { status: "unavailable" }, alternatives: [] }, { depth: 1, width: 80 }), /sin datos en vivo[\s\S]*No hay buses/);
+	assert.match(arrivalsView({ stop, arrivals: [], routes: [], realtime: { status: "unavailable" }, alternatives: [] }, { depth: 1, width: 80 }), /sin datos en vivo[\s\S]*No hay buses/);
 });

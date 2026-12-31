@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Arrival, Freshness } from "transmilenio";
-import { clockAt } from "@/lib/format";
+import { clockAt, routeHref } from "@/lib/format";
 import { DataTime, Plate } from "./signs";
 import { usePoll } from "./useLive";
 
@@ -28,7 +28,7 @@ export function Board({ stopId, initial }: { stopId: string; initial: Data }) {
 			<ul className="board">
 				{arrivals.map((a) => (
 					<li key={`${a.routeId}-${a.vehicleId ?? a.at}`}>
-						<Link href={`/ruta/${encodeURIComponent(a.routeId)}`} prefetch={false}>
+						<Link href={routeHref(a.route)} prefetch={false}>
 							<Plate code={a.route} color={a.color} />
 							<span>{a.headsign}</span>
 						</Link>

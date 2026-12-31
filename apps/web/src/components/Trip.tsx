@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Arrival, Freshness, RideLeg, StopRef, TripOption, TripPlan, WalkLeg } from "transmilenio";
-import { clock, day, distance, duration, LABEL, metersBetween, optionKey, rides, routePaint, stopHref, SYSTEM, today, transfers } from "@/lib/format";
+import { clock, day, distance, duration, LABEL, metersBetween, optionKey, rides, routeHref, routePaint, stopHref, SYSTEM, today, transfers } from "@/lib/format";
 import { Icon } from "./Icon";
 import { DataTime, NextBuses, Plate } from "./signs";
 import { legKey, type Live } from "./useLive";
@@ -73,7 +73,7 @@ function Ride({ leg, plan, live }: { leg: RideLeg; plan: TripPlan; live: Live | 
 			</div>
 			<div className="take">
 				<p className="take-route">
-					<a href={`/ruta/${encodeURIComponent(leg.routeId)}`} aria-label={`Ruta ${leg.route}, ver recorrido`}>
+					<a href={routeHref(leg.route)} aria-label={`Ruta ${leg.route}, ver recorrido`}>
 						<Plate code={leg.route} color={leg.color} big />
 					</a>
 					<span>

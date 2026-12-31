@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, clockAt, distance, duration, routePaint, tripHref } from "@/lib/format";
+import { clock, clockAt, distance, duration, routeHref, routePaint, stopHref, stopId, tripHref } from "@/lib/format";
 import { publicError } from "@/lib/http";
 import { openApi, parsePage, queries } from "@/lib/schema";
 
@@ -22,6 +22,11 @@ describe("format", () => {
 		expect(clock("25:10")).toBe("1:10 a. m.");
 		expect(clockAt("2026-10-27T22:32:00Z")).toBe("5:32 p. m.");
 		expect(clockAt("nonsense")).toBe("");
+	});
+	it("gives every route and stop one readable address", () => {
+		expect([routeHref("B11"), routeHref("6-5C")]).toEqual(["/ruta/b11", "/ruta/6-5c"]);
+		expect(stopHref({ id: "10023", name: "Av. Jiménez - CL 13" })).toBe("/estacion/av-jimenez-cl-13-10023");
+		for (const id of ["10023", "cable_tunal"]) for (const param of [id, `stop:${id}`, stopHref({ id, name: "Calle 72" }).slice(10)]) expect(stopId(param)).toBe(id);
 	});
 	it("rounds durations and distances", () => {
 		expect([duration(44.4), duration(60), duration(95)]).toEqual(["44 min", "1 h", "1 h 35 min"]);

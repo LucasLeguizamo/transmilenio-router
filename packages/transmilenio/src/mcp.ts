@@ -30,6 +30,7 @@ const Realtime = z.object({ status: z.enum(["live", "stale", "unavailable"]), at
 const System = z.enum(["trunk", "feeder", "dual", "zonal", "cable"]);
 const Basis = z.enum(["live", "scheduled"]);
 const Arrival = z.object({ routeId: z.string(), route: z.string(), system: System, color: z.string(), headsign: z.string(), at: z.string(), min: z.number(), basis: Basis, delayMin: z.number().optional(), vehicleId: z.string().optional() });
+const StopRoute = z.object({ routeId: z.string(), route: z.string(), system: System, color: z.string(), headsign: z.string() });
 const Alert = z.object({ id: z.string(), title: z.string(), text: z.string(), routes: z.array(z.string()), stopIds: z.array(z.string()), effect: z.string().optional(), until: z.string().optional() });
 const Vehicle = z.object({
 	id: z.string(), routeId: z.string(), route: z.string(), system: System, color: z.string(), headsign: z.string().optional(), lat: z.number(), lon: z.number(),
@@ -112,13 +113,13 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 
 	server.registerTool("stop_arrivals", {
 		title: "Next buses",
-		description: "Next buses at a TransMilenio station or SITP stop in the next 90 minutes. Each one says if it is live or scheduled. Check alternatives if the stop name is ambiguous.",
+		description: "Next buses at a TransMilenio station or SITP stop in the next 90 minutes. Each one says if it is live or scheduled. Also lists every route that stops there. Check alternatives if the stop name is ambiguous.",
 		inputSchema: z.object({
 			stop: query("Station or stop name, stop code (\"002A00\") or place id"),
 			route: z.string().trim().min(1).max(40).optional().describe("Only this route, e.g. \"B16\""),
 			limit: z.number().int().min(1).max(50).optional().describe("Default 10"),
 		}),
-		outputSchema: z.object({ stop: Stop, arrivals: z.array(Arrival), realtime: Realtime, alternatives: z.array(Place), notice: z.string().optional() }),
+		outputSchema: z.object({ stop: Stop, arrivals: z.array(Arrival), routes: z.array(StopRoute), realtime: Realtime, alternatives: z.array(Place), notice: z.string().optional() }),
 		annotations: READ_ONLY,
 		_meta: ui(ARRIVALS_VIEW),
 	}, ({ stop, ...options }) => guard(async () => {

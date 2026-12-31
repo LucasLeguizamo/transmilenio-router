@@ -19,6 +19,8 @@ All are read-only and return `structuredContent` that matches their output schem
 
 **Route variants.** `route_info` lists the representative directions. Variants may serve additional stops. Use `stop_arrivals` for current service at a specific stop or `plan_trip` for a journey at a specific time.
 
+**Routes of a stop.** `stop_arrivals` also returns `routes`: every route that stops there, running now or not.
+
 **Size.** `structuredContent` leaves out geometry and intermediate stops, so a trip costs the model about 7 KB. The full plan and the buses on its routes travel in `_meta`, which only the view reads.
 
 **Errors.** Domain errors that the rider can fix come back as `isError` with a stable error code in brackets and a message in Spanish. The MCP SDK handles input schema errors. Unexpected engine errors are logged to stderr and answered with a generic message.
