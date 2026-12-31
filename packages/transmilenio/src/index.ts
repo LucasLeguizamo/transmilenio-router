@@ -137,14 +137,13 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 
 	const liveArrival = (v: FeedVehicle, t: NonNullable<ReturnType<typeof track>>, position: number, now: number): Arrival | undefined => {
 		const eta = t.eta(position);
-		// The bus is at its next stop or left it: an old estimate there means it already passed.
 		if (position < t.next || eta < now - 60) return undefined;
 		const route = net.routes[net.patterns[t.pattern].r];
 		const planned = t.planned(position);
 		const delayMin = planned === undefined ? undefined : Math.round((eta - planned) / 60) + 0; // no "-0"
 		const at = Math.max(eta, now);
 		return {
-			routeId: route.id, route: net.sign(t.pattern, position), headsign: net.headsign(t.pattern, position), at: isoBogota(at), min: Math.round((at - now) / 60), basis: "live",
+			routeId: route.id, route: net.sign(t.pattern, position), system: route.system, color: route.color, headsign: net.headsign(t.pattern, position), at: isoBogota(at), min: Math.round((at - now) / 60), basis: "live",
 			...(delayMin !== undefined && Math.abs(delayMin) <= 60 ? { delayMin } : {}), vehicleId: v.id,
 		};
 	};
@@ -182,7 +181,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 		const names = [...new Set(stops.flatMap((id) => { const i = net.stopIndex(id); return i === undefined ? [] : [net.stops[i].name]; }))];
 		const what = a.effect === 4 ? "Desvío" : a.effect === 1 ? "Sin servicio" : a.effect === 3 ? "Demoras" : "Novedad";
 		const where = names.length > 1 ? `Entre ${names[0]} y ${names.at(-1)}.` : names.length ? `En ${names[0]}.` : "";
-		const note = a.header.replace(/\s+/g, " ").trim().slice(0, 200);
+		const note = a.header.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim().slice(0, 200);
 		const end = a.periods.at(-1)?.end;
 		return {
 			id: a.id, title: `${what}${routes.length ? ` en la ruta ${routes.join(", ")}` : ""}`,
@@ -297,7 +296,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 					for (const a of answer.arrivals) {
 						const r = net.routeById(a.routeId);
 						if (!r?.patterns.length || a.at < now - 60 || (only && !only.has(r.id))) continue;
-						out.push({ routeId: r.id, route: r.code, headsign: net.headsign(r.patterns[0]), at: isoBogota(a.at), min: Math.max(0, Math.round((a.at - now) / 60)), basis: "live", ...(a.vehicleId ? { vehicleId: a.vehicleId } : {}) });
+						out.push({ routeId: r.id, route: r.code, system: r.system, color: r.color, headsign: net.headsign(r.patterns[0]), at: isoBogota(a.at), min: Math.max(0, Math.round((a.at - now) / 60)), basis: "live", ...(a.vehicleId ? { vehicleId: a.vehicleId } : {}) });
 					}
 				}
 			}
@@ -310,7 +309,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				const { fixed, headways } = departuresOf(p, day);
 				const add = (start: number, passes: number) => {
 					if (passes < seconds || passes > seconds + ARRIVALS_WINDOW_S || running.has(`${r.id}:${((start % 86_400) + 86_400) % 86_400}`) || running.has(`${r.id}:${start}`)) return;
-					out.push({ routeId: r.id, route: net.sign(pattern, position), headsign: net.headsign(pattern, position), at: isoBogota(epochOf(date, passes)), min: Math.round((passes - seconds) / 60), basis: "scheduled" });
+					out.push({ routeId: r.id, route: net.sign(pattern, position), system: r.system, color: r.color, headsign: net.headsign(pattern, position), at: isoBogota(epochOf(date, passes)), min: Math.round((passes - seconds) / 60), basis: "scheduled" });
 				};
 				for (const start of fixed) add(start, start + p.t[position] * congestion(p, start));
 				for (const [a, b, headway] of headways) for (let start = a, n = 0; start < b && n < 2000; start += headway, n++) add(start, start + p.t[position]);
@@ -346,7 +345,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 					return [{
 						id: v.id, routeId: r.id, route: t ? net.sign(t.pattern, t.next) : r.code, system: r.system, color: r.color, ...(t ? { headsign: net.headsign(t.pattern, t.next) } : {}),
 						lat: round(v.lat), lon: round(v.lon), ...(v.bearing === undefined ? {} : { bearing: v.bearing }), ...(v.speed === undefined ? {} : { speedKmh: Math.round(v.speed * KMH) }),
-						at: isoBogota(v.at), ...(v.stopId ? { nextStopId: v.stopId } : {}),
+						at: isoBogota(v.at), ...(t ? { nextStopId: net.stops[net.patterns[t.pattern].s[t.next]].id } : {}),
 					}];
 				}),
 			};

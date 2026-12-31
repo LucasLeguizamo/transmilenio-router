@@ -76,7 +76,7 @@ export function editDistance(a: string, b: string, max: number): number {
 	return last[b.length];
 }
 
-const read = <T>(name: string) => JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8")) as T;
+const read = <T>(name: string) => JSON.parse(readFileSync(new URL(/* turbopackIgnore: true */ `../data/${name}`, import.meta.url), "utf8")) as T;
 const squash = (text: string) => text.replaceAll(" ", "");
 
 export interface Resolved {

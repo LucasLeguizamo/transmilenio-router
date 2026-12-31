@@ -112,7 +112,7 @@ function stationName(name: string, platform: string | undefined): string {
 	return count < words.length && canon(words.slice(0, count).join(" ")) === own ? words.slice(0, count).join(" ") : name;
 }
 
-const file = (name: string) => readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8");
+const file = (name: string) => readFileSync(new URL(/* turbopackIgnore: true */ `../data/${name}`, import.meta.url), "utf8");
 
 export class Network {
 	readonly stops: Stop[];
