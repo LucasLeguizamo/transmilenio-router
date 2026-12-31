@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { LonLat } from "../src/contract.ts";
-import { encodePolyline, metersBetween, pointInPolygon, simplify } from "../src/geo.ts";
+import { decodePolyline, encodePolyline, metersBetween, pointInPolygon, simplify, toSegment } from "../src/geo.ts";
 import { streetKey, streetName } from "../src/address.ts";
 import type { Category, PlacesFile, StreetsFile } from "../src/places.ts";
 import { canon } from "../src/text.ts";
@@ -99,7 +99,7 @@ const streets = await overpass("streets");
 const nodes = new Map<string, Set<string>>();
 const aliases: Record<string, Record<string, number>> = {};
 /** Every named avenue: how people write it, its own nodes, and the numbers it has along the way. */
-const avenues = new Map<string, { label: string; nodes: Set<string>; keys: Set<string> }>();
+const avenues = new Map<string, { label: string; nodes: Set<string>; keys: Set<string>; lines: LonLat[][] }>();
 for (const way of streets) {
 	const key = streetKey(way.tags.name);
 	if (!key) continue;
@@ -111,7 +111,8 @@ for (const way of streets) {
 				if (!/^(avenida|autopista) [^\d]+$/.test(name)) continue;
 				const votes = (aliases[name] ??= {});
 				votes[key] = (votes[key] ?? 0) + 1;
-				const avenue = avenues.get(name) ?? { label: alias.trim(), nodes: new Set<string>(), keys: new Set<string>() };
+				const avenue = avenues.get(name) ?? { label: alias.trim(), nodes: new Set<string>(), keys: new Set<string>(), lines: [] };
+				avenue.lines.push((way.geometry ?? []).map((p): LonLat => [p.lon, p.lat]));
 				for (const p of way.geometry ?? []) avenue.nodes.add(`${p.lon},${p.lat}`);
 				avenue.keys.add(key);
 				avenues.set(name, avenue);
@@ -254,6 +255,44 @@ for (const [name, votes] of Object.entries(aliases)) {
 		if (row.size >= 3) grid[`@${label}`] = [[...row.keys()].join(","), encodePolyline([...row.values()])];
 	}
 }
+
+/** An avenue that people keep calling by its first name after the map changes it. */
+const CONTINUES: Record<string, string> = { "avenida de las americas": "avenida manuel cepeda vargas" };
+/** A road that ends at another stops at its edge, not at its axis. */
+const TOUCH_M = 40;
+// Two avenues usually cross on a bridge and share no node: "Américas con Ciudad de Cali" comes from where their lines cross.
+const segments = (lines: LonLat[][]) => lines.flatMap((line) => line.slice(1).map((b, i): [LonLat, LonLat] => [line[i], b]));
+const turn = (a: LonLat, b: LonLat, c: LonLat) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function crossings(one: LonLat[][], other: LonLat[][]): LonLat[] {
+	const out: LonLat[] = [];
+	const candidates = segments(other);
+	for (const [a, b] of segments(one))
+		for (const [c, d] of candidates) {
+			if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) || Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) continue;
+			const [from, to] = [turn(c, d, a), turn(c, d, b)];
+			if (from === to || from * to > 0 || turn(a, b, c) * turn(a, b, d) > 0) continue;
+			const share = from / (from - to);
+			out.push([a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]);
+		}
+	if (out.length) return out;
+	const ends = (lines: LonLat[][], roads: [LonLat, LonLat][]) => lines.flatMap((line) => [line[0], line.at(-1)!]).filter((p) => p && roads.some(([c, d]) => toSegment(p, c, d).meters < TOUCH_M));
+	return [...ends(one, candidates), ...ends(other, segments(one))];
+}
+const named = [...avenues].flatMap(([name, avenue]) => {
+	const key = alias[name] ?? (grid[`@${avenue.label}`] ? `@${avenue.label}` : undefined);
+	return key ? [{ key, ...avenue, lines: [...avenue.lines, ...(avenues.get(CONTINUES[name])?.lines ?? [])] }] : [];
+});
+for (const [i, one] of named.entries())
+	for (const other of named.slice(i + 1)) {
+		const [row, cross] = one.key[0] === "@" ? [one, other] : [other, one];
+		if (row.key[0] !== "@" || row.key === cross.key || [...row.nodes].filter((n) => cross.nodes.has(n)).length > 8) continue; // the same road under two names
+		const all = crossings(row.lines, cross.lines);
+		const [names, points] = grid[row.key];
+		if (!all.length || names.split(",").includes(cross.key)) continue;
+		const close = all.filter((p) => metersBetween(p, all[0]) < 300);
+		if (close.length < all.length) console.log(`${row.key} and ${cross.key} meet in more than one place: skipped`);
+		else grid[row.key] = [`${names},${cross.key}`, encodePolyline([...decodePolyline(points), [close.reduce((s, p) => s + p[0], 0) / close.length, close.reduce((s, p) => s + p[1], 0) / close.length]])];
+	}
 
 const counts = { localities: localities.length, places: rows.length, corners: cornerList.length };
 if (!args.force && (counts.localities < 20 || counts.places < 2500 || counts.corners < 15000)) throw new Error(`Too little data from OpenStreetMap: ${JSON.stringify(counts)}. Use --force to accept it.`);

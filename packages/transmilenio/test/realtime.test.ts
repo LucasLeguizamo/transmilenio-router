@@ -138,6 +138,23 @@ test("Croma is only asked when the official feed is down, within a hard budget",
 	assert.equal(paid, 1);
 });
 
+test("Croma is not paid again while it has no live data, and free answers do not use the budget", async () => {
+	let now = NOW * 1000;
+	let calls = 0;
+	let reply = () => Response.json({ data: { live: false } });
+	const croma = new Croma({ apiKey: "test", maxCallsPerDay: 2, now: () => now, fetch: (async () => { calls++; return reply(); }) as typeof globalThis.fetch });
+	await croma.arrivals("1");
+	await croma.arrivals("2");
+	assert.equal(calls, 1, "paused after an answer that is not live");
+	now += 5 * 60_000;
+	reply = () => Response.json({ data: { live: true, arrivals: [] } }, { headers: { "X-Cache": "HIT" } });
+	for (const id of ["3", "4", "5"]) assert.ok(await croma.arrivals(id));
+	reply = () => Response.json({ data: { live: true, arrivals: [] } });
+	assert.ok(await croma.arrivals("6"));
+	assert.equal(await croma.arrivals("7"), undefined, "budget spent: two paid calls");
+	assert.equal(calls, 5);
+});
+
 test("a rejected Croma key is not tried again", async () => {
 	let calls = 0;
 	const croma = new Croma({ apiKey: "bad", now: () => NOW * 1000, fetch: (async () => { calls++; return new Response("{}", { status: 401 }); }) as typeof globalThis.fetch });

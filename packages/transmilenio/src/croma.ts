@@ -3,6 +3,8 @@ import type { Freshness } from "./contract.ts";
 const BASE = "https://api.croma.run/co/transmilenio";
 const TTL_MS = 60_000;
 const DAY_MS = 86_400_000;
+/** Croma reads the same official source: when it has no live data either, the next stop would cost the same for nothing. */
+const PAUSE_MS = 5 * 60_000;
 
 export interface CromaOptions {
 	apiKey: string;
@@ -38,6 +40,7 @@ export class Croma {
 	private cache = new Map<string, { until: number; answer: Promise<Json | undefined> }>();
 	private calls: number[] = [];
 	private blocked = false;
+	private pausedUntil = 0;
 
 	constructor(options: CromaOptions) {
 		this.options = { maxCallsPerDay: 30, fetch: (...args) => globalThis.fetch(...args), now: Date.now, ...options };
@@ -49,15 +52,22 @@ export class Croma {
 		const cached = this.cache.get(key);
 		if (cached && cached.until > now) return cached.answer;
 		this.calls = this.calls.filter((at) => at > now - DAY_MS);
-		if (this.blocked || this.calls.length >= this.options.maxCallsPerDay) return Promise.resolve(undefined);
+		if (this.blocked || now < this.pausedUntil || this.calls.length >= this.options.maxCallsPerDay) return Promise.resolve(undefined);
 		this.calls.push(now);
 		for (const [k, v] of this.cache) if (v.until <= now) this.cache.delete(k);
-		const answer = this.request(path, body).catch(() => undefined);
+		const answer = this.request(path, body, now).catch(() => {
+			this.pause();
+			return undefined;
+		});
 		this.cache.set(key, { until: now + TTL_MS, answer });
 		return answer;
 	}
 
-	private async request(path: string, body: Json): Promise<Json | undefined> {
+	private pause() {
+		this.pausedUntil = this.options.now() + PAUSE_MS;
+	}
+
+	private async request(path: string, body: Json, paidAt: number): Promise<Json | undefined> {
 		const res = await this.options.fetch(`${BASE}/${path}/v1`, {
 			method: "POST",
 			headers: { Authorization: `Bearer ${this.options.apiKey}`, "Content-Type": "application/json" },
@@ -66,9 +76,14 @@ export class Croma {
 		});
 		// Bad key or no credits: more calls cannot help.
 		if (res.status === 401 || res.status === 402 || res.status === 403) this.blocked = true;
+		// Failed requests and answers from Croma's own cache are free.
+		if (!res.ok || res.headers.get("x-cache") === "HIT") this.calls.splice(this.calls.indexOf(paidAt), 1);
+		if (res.status === 429 || res.status >= 500) this.pause();
 		if (!res.ok) return undefined;
 		const { data } = (await res.json()) as { data?: Json };
-		return data?.live === true ? data : undefined;
+		if (data?.live === true) return data;
+		this.pause();
+		return undefined;
 	}
 
 	private freshness(data: Json): Freshness {
