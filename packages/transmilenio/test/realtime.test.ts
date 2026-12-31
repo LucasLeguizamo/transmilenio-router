@@ -159,6 +159,16 @@ test("after midnight a night bus belongs to the day before: cancelled it disappe
 	const planned = await ask({});
 	assert.ok(planned.length >= 1);
 	assert.equal((await ask({ "tripupdates.pb": cancelled })).length, planned.length - 1);
+	// Asked at 23:50 the trip moves to the next day, and the cancelled buses of the night must stay out.
+	const before = at("2027-01-05", "23:50");
+	const hms = (t: number) => [t / 3600, (t / 60) % 60, t % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+	const starts = [...new Set(route.patterns.flatMap((p) => Object.values(net.patterns[p].v).flat()))].filter((t) => t >= 22 * 3600);
+	const evening = createTransmilenio({ now: () => before, fetch: feeds({
+		"positions.pb": empty(before / 1000), "alerts.pb": empty(before / 1000),
+		"tripupdates.pb": encode([[1, [[1, "2.0"], [3, before / 1000]]], ...starts.map((t): [number, [number, string | [number, [number, string | number][]][]][]] => [2, [[1, `x${t}`], [3, [[1, [[2, hms(t)], [3, "20270105"], [5, route.id], [4, 3]]]]]]])]),
+	}).fetch });
+	const next = await evening.planTrip({ origin: `stop:${third.id}`, destination: `stop:${net.stops[pattern.s.at(-1)!].id}`, maxTransfers: 0 });
+	assert.ok(!next.options.some((o) => o.legs.some((l) => l.type === "ride" && l.routeId === route.id && l.departs < "02:00")), "a cancelled night bus is in the plan");
 	const live = await ask({ "positions.pb": bus });
 	assert.equal(live.length, planned.length);
 	assert.equal(live.filter((basis) => basis === "live").length, 1);

@@ -154,4 +154,6 @@ test("a holiday the feed does not list yet uses the last holiday's timetable and
 	assert.deepEqual(reyes.options.map((o) => o.id), listed.options.map((o) => o.id));
 	assert.ok(reyes.notices.some((n) => /festivo/.test(n)));
 	assert.ok(!listed.notices.some((n) => /festivo/.test(n)));
+	const holiday = createTransmilenio({ fetch: feeds({}).fetch, now: () => at("2027-01-11", "10:00") });
+	assert.match((await holiday.arrivals("Portal Norte")).notice ?? "", /festivo/);
 });

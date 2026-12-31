@@ -20,7 +20,7 @@ flowchart LR
 | `network.json` | 2.5 MB | 8,327 stops, 1,045 routes and 1,299 patterns with the departures of 154,853 trips |
 | `shapes.json` | 1.0 MB | Street geometry of each pattern, read on first use |
 | `places.json` | 0.4 MB | 4,162 places and the limits of 20 localities |
-| `streets.json` | 0.5 MB | 44,827 street corners, read on the first address |
+| `streets.json` | 0.5 MB | 43,840 street corners, read on the first address |
 
 Rebuild them with `pnpm --filter transmilenio data`. It downloads about 100 MB. [`update-data.yml`](../.github/workflows/update-data.yml) does it every Monday and opens a pull request; it fails if the feed is broken or 30% smaller.
 
@@ -50,7 +50,7 @@ The official feeds are cached for 15 seconds (positions) and 60 seconds (cancell
 
 Names are compared without accents, with abbreviations expanded ("cc", "br", "cra") and one or two typos allowed. A word such as "centro comercial" or "barrio" favors that kind of place. Any other close reading is returned as an alternative.
 
-An address resolves to its corner: "Cra 7 # 72-41" is Carrera 7 with Calle 72, plus 41 m along the block. OpenStreetMap lacks some corners, such as bridges between avenues and Avenida Caracas while the metro is built: those are placed between the nearest known crossings. "Sur" is offered as another reading, never as the only one.
+An address resolves to its corner: "Cra 7 # 72-41" is Carrera 7 with Calle 72, plus 41 m along the block. OpenStreetMap lacks some corners, such as bridges between avenues and Avenida Caracas while the metro is built: those are placed between the nearest known crossings. The build drops corners far from their neighbors, because some streets of the south lack "Sur" on the map. Avenues whose number changes along the way, such as Avenida de las Américas, have their own crossings. "Sur" is offered as another reading, never as the only one.
 
 ## Limits
 

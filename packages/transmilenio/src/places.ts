@@ -68,8 +68,9 @@ function nameOf(name: string): Entry["names"][number] {
 	return { full, core: splitKind(full).core, tokens: full.split(" ").filter((t) => !FILLER.has(t)) };
 }
 
-/** Letters that sound the same in Colombian Spanish. A typo rarely changes how a word starts. */
-const sound = (word: string) => word.replace(/^h/, "").charAt(0).replace("v", "b").replace(/[cz]/, "s");
+const sound = (word: string) => word.replace(/^h/, "").replace(/^g(?=[ei])/, "j").charAt(0).replace("v", "b").replace(/[cz]/, "s");
+/** A typo rarely changes how a word starts: "rosa" is not "bosa". It can miss the first letter or swap the first two. */
+const sameStart = (typed: string, name: string) => sound(typed) === sound(name) || name.slice(1, 3) === typed.slice(0, 2) || (typed[0] === name[1] && typed[1] === name[0]);
 
 /** Edit distance with adjacent swaps, or Infinity past `max`. */
 export function editDistance(a: string, b: string, max: number): number {
@@ -220,6 +221,9 @@ export class Places {
 			const i = this.net.stops.findIndex((s) => s.code === code);
 			if (i >= 0) return [this.stopPlace(i)];
 		}
+		// "NQS Calle 75" reads like a corner and is a station.
+		const name = canon(text);
+		if (this.entries.some((e) => e.category === "station" && e.names.some((n) => n.full === name))) return undefined;
 		this.addressBook ??= new AddressBook(read<StreetsFile>("streets.json"));
 		return this.addressBook.find(text.replace(/^addr:/, ""))?.map(({ text: name, point: [lon, lat] }) => ({
 			id: `addr:${name}`, name, detail: ["Dirección", this.locality({ lat, lon })].filter(Boolean).join(" · "), kind: "address", lat: +lat.toFixed(6), lon: +lon.toFixed(6),
@@ -262,7 +266,7 @@ export class Places {
 					let errors = 0;
 					for (const t of coreTokens) {
 						const max = t.length < 4 ? 0 : t.length < 8 ? 1 : 2;
-						errors += Math.min(...name.tokens.map((n) => (n.startsWith(t) ? 0 : sound(n) === sound(t) ? editDistance(t, n, max) : Infinity)));
+						errors += Math.min(...name.tokens.map((n) => (n.startsWith(t) ? 0 : sameStart(t, n) ? editDistance(t, n, max) : Infinity)));
 						if (errors === Infinity) break;
 					}
 					const joined = editDistance(squash(core), squash(name.core), core.length < 8 ? 1 : 2);

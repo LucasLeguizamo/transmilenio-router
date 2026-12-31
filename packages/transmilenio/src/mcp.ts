@@ -128,7 +128,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 			route: z.string().trim().min(1).max(40).optional().describe("Only this route, e.g. \"B16\""),
 			limit: z.number().int().min(1).max(30).optional().describe("Default 10"),
 		}),
-		outputSchema: z.object({ stop: Stop, arrivals: z.array(Arrival), realtime: Realtime, alternatives: z.array(Place) }),
+		outputSchema: z.object({ stop: Stop, arrivals: z.array(Arrival), realtime: Realtime, alternatives: z.array(Place), notice: z.string().optional() }),
 		annotations: READ_ONLY,
 		_meta: ui(ARRIVALS_VIEW),
 	}, ({ stop, ...options }) => guard(async () => {

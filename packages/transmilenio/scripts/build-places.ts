@@ -6,7 +6,7 @@
  * Three Overpass queries, run one after the other. With --cache the raw answers are reused.
  *
  * places.json: { localities: [name, encoded ring][], places: [id, name, category, detail, lat, lon, aliases?][] }
- * streets.json: { aliases: { name: key }, grid: { "c76": ["k7,k8", encoded points] } }
+ * streets.json: { aliases: { name: key }, grid: { "c76": ["k7,k8", encoded points] } }. A row "@Avenida de las Américas" is an avenue whose number changes.
  *   Street key: "c" (calle, diagonal) or "k" (carrera, transversal) + number, letter, "bis", "S"ur or "E"ste.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -98,6 +98,8 @@ const localityOf = (p: LonLat) => localities.find((l) => pointInPolygon(p, l.rin
 const streets = await overpass("streets");
 const nodes = new Map<string, Set<string>>();
 const aliases: Record<string, Record<string, number>> = {};
+/** Every named avenue: how people write it, its own nodes, and the numbers it has along the way. */
+const avenues = new Map<string, { label: string; nodes: Set<string>; keys: Set<string> }>();
 for (const way of streets) {
 	const key = streetKey(way.tags.name);
 	if (!key) continue;
@@ -109,6 +111,10 @@ for (const way of streets) {
 				if (!/^(avenida|autopista) [^\d]+$/.test(name)) continue;
 				const votes = (aliases[name] ??= {});
 				votes[key] = (votes[key] ?? 0) + 1;
+				const avenue = avenues.get(name) ?? { label: alias.trim(), nodes: new Set<string>(), keys: new Set<string>() };
+				for (const p of way.geometry ?? []) avenue.nodes.add(`${p.lon},${p.lat}`);
+				avenue.keys.add(key);
+				avenues.set(name, avenue);
 			}
 	for (const p of way.geometry ?? []) {
 		const at = `${p.lon},${p.lat}`;
@@ -130,9 +136,23 @@ for (const [at, keys] of nodes) {
 				corners.set(c, row);
 			}
 }
+// Some streets of the south lack "Sur" on the map, which puts "Calle 43" twenty kilometers away.
+// A corner must be near the corners whose numbers are close to its own.
+const side = (key: string) => /[SE]$/.exec(key)?.[0] ?? "";
+const list = [...corners].flatMap(([c, row]) => [...row].map(([k, points]) => ({ c, k, cn: parseInt(c.slice(1), 10), kn: parseInt(k.slice(1), 10), side: side(c) + side(k), point: points[0] })));
+const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1];
+let dropped = 0;
+for (const corner of list) {
+	const near = list.filter((o) => o !== corner && o.side === corner.side && Math.abs(o.cn - corner.cn) <= 8 && Math.abs(o.kn - corner.kn) <= 8);
+	if (near.length < 5 || metersBetween(corner.point, [median(near.map((o) => o.point[0])), median(near.map((o) => o.point[1]))]) <= 1800) continue;
+	corners.get(corner.c)!.delete(corner.k);
+	dropped++;
+}
+console.log(`${dropped} of ${list.length} corners dropped: far from their neighbors`);
 const grid: StreetsFile["grid"] = {};
 const cornerList: { point: LonLat; name: string }[] = [];
 for (const [c, row] of [...corners].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))) {
+	if (!row.size) continue;
 	const names: string[] = [];
 	const points: LonLat[] = [];
 	for (const [k, all] of [...row].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))) {
@@ -223,7 +243,15 @@ rows.sort((a, b) => a[1].localeCompare(b[1], "es") || a[0].localeCompare(b[0]));
 const alias: Record<string, string> = {};
 for (const [name, votes] of Object.entries(aliases)) {
 	const [key, count] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
-	if (count >= 5) alias[name] = key;
+	const total = Object.values(votes).reduce((a, b) => a + b, 0);
+	if (count >= 5 && count / total >= 0.7) alias[name] = key;
+	else if (total >= 10) {
+		// Avenida de las Américas is Calle 6, 9 and 20 along the way: it needs its own crossings.
+		const { label, nodes: own, keys } = avenues.get(name)!;
+		const row = new Map<string, LonLat>();
+		for (const at of own) for (const key of nodes.get(at) ?? []) if (!keys.has(key) && !row.has(key)) row.set(key, at.split(",").map(Number) as LonLat);
+		if (row.size >= 3) grid[`@${label}`] = [[...row.keys()].join(","), encodePolyline([...row.values()])];
+	}
 }
 
 const counts = { localities: localities.length, places: rows.length, corners: cornerList.length };

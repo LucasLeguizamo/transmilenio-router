@@ -36,6 +36,7 @@ const LATE_START_S = 30 * 60;
 const KMH = 3.6;
 
 const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
+const estimatedNotice = (date: string) => `El ${date} es festivo y TransMilenio todavía no publica ese horario. Usé el del último festivo publicado: confírmalo ese día.`;
 const round = (n: number) => +n.toFixed(5);
 
 export function createTransmilenio(options: TransmilenioOptions = {}): Transmilenio {
@@ -252,15 +253,15 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			for (let n = 1; n <= 3 && !list.length; n++) {
 				const other = shiftDate(date, n);
 				if (end && other.replaceAll("-", "") > end) break;
-				list = plan(other, 0);
+				list = plan(other, 0, live ? await realtime.cancelled(net, other) : undefined);
 				if (list.length) later = other;
 			}
 			const options = list.map((j) => toOption(j, origin.place, destination.place));
 			label(list, options);
 			const first = clock(Math.min(...list.map((j) => j.departs)));
-			if (options[0] && waiting(list[0]) >= 45 * 60) notices.push(`La opción recomendada tiene ${Math.round(waiting(list[0]) / 60)} minutos de espera entre buses.`);
+			for (const [i, j] of list.entries()) if (waiting(j) >= 45 * 60) notices.push(`La opción ${i + 1} tiene ${Math.round(waiting(j) / 60)} minutos de espera entre buses.`);
 			const planned = serviceDay(net.services, later ?? date);
-			if (planned.estimated) notices.push(`El ${later ?? date} es festivo y TransMilenio todavía no publica ese horario. Usé el del último festivo publicado: confírmalo ese día.`);
+			if (planned.estimated) notices.push(estimatedNotice(planned.date));
 			if (later) {
 				for (const o of options) o.date = later;
 				const next = serviceDay(net.services, later);
@@ -336,7 +337,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				for (const [a, b, headway] of headways) for (let start = a, n = 0; start < b && n < 2000; start += headway, n++) add(start, start + p.t[position]);
 			}
 			const count = Math.min(Math.max(1, Math.floor(limit) || 10), 50);
-			return { stop: net.stopRef(index), arrivals: out.sort((a, b) => a.at.localeCompare(b.at) || a.route.localeCompare(b.route)).slice(0, count), realtime: fresh, alternatives };
+			return { stop: net.stopRef(index), arrivals: out.sort((a, b) => a.at.localeCompare(b.at) || a.route.localeCompare(b.route)).slice(0, count), realtime: fresh, alternatives, ...(serviceDay(net.services, date).estimated ? { notice: estimatedNotice(date) } : {}) };
 		},
 
 		async vehicles({ route, bbox, near } = {}) {

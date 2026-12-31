@@ -1,8 +1,8 @@
-function render({ stop, arrivals, realtime, alternatives }) {
+function render({ stop, arrivals, realtime, alternatives, notice }) {
 	const place = [stop.car ? `Vagón ${stop.car}, puerta ${stop.door}` : "", stop.code ? `Paradero ${stop.code}` : ""].filter(Boolean).join(". ");
 	const again = h("button", { type: "button", class: "btn", on: { click: () => reload(again, "stop_arrivals", { ...toolArgs, stop: `stop:${stop.id}` }) } }, "Actualizar");
 	app.replaceChildren(
-		h("div", { class: "head" }, h("div", {}, h("h1", { tabindex: "-1" }, stop.name), place && h("p", { class: "dim" }, place), state(realtime)), again),
+		h("div", { class: "head" }, h("div", {}, h("h1", { tabindex: "-1" }, stop.name), place && h("p", { class: "dim" }, place), state(realtime), notice && h("p", { class: "dim" }, notice)), again),
 		arrivals.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Ruta", "Hacia", "Llega"].map((t) => h("th", { scope: "col" }, t)))),
 			h("tbody", {}, arrivals.map((a) => h("tr", {}, h("td", {}, sign(a.route, a.color)), h("td", {}, a.headsign),
 				h("td", {}, h("span", { class: a.basis === "live" ? "live" : "" }, soon(a.min)), h("span", { class: "kind" }, `${hour(a.at)} ${a.basis === "live" ? "en vivo" : "programado"}`))))))

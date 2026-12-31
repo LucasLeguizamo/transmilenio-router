@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/estacion/[id]">):
 }
 
 export default async function StopPage({ params }: PageProps<"/estacion/[id]">) {
-	const { stop, arrivals, realtime, alerts } = await load((await params).id);
+	const { stop, arrivals, realtime, notice, alerts } = await load((await params).id);
 	return (
 		<Stage lines={[]} to={stop} vehicles={[]}>
 			<header className="sign">
@@ -53,7 +53,7 @@ export default async function StopPage({ params }: PageProps<"/estacion/[id]">) 
 						<p>{a.text}</p>
 					</details>
 				))}
-				<Board stopId={stop.id} initial={{ arrivals, realtime }} />
+				<Board stopId={stop.id} initial={{ arrivals, realtime, notice }} />
 			</div>
 			<Footer />
 		</Stage>

@@ -1,6 +1,6 @@
 import type { LonLat } from "./contract.ts";
 import { decodePolyline, metersBetween } from "./geo.ts";
-import { fold } from "./text.ts";
+import { canon, fold } from "./text.ts";
 import type { StreetsFile } from "./places.ts";
 
 const CALLE = "avenida calle|av\\.? calle|av\\.? cl|calle|clle|cll|cl|ac|diagonal|diag|dg";
@@ -20,12 +20,15 @@ export function streetKey(name: string): string | undefined {
 }
 
 export function streetName(key: string): string {
+	if (key.startsWith("@")) return key.slice(1);
 	const m = /^([ck])(\d+)([a-z]?)(?:(bis)([a-z]?))?([SE]?)$/.exec(key);
 	if (!m) return key;
 	const [, axis, number, letter, bis, bisLetter, side] = m;
 	return `${axis === "c" ? "Calle" : "Carrera"} ${number}${letter.toUpperCase()}${bis ? ` Bis${bisLetter ? ` ${bisLetter.toUpperCase()}` : ""}` : ""}${side ? (side === "S" ? " Sur" : " Este") : ""}`;
 }
 
+/** Avenues that people call by number and that are calles: "la avenida 26". */
+const CALLES = new Set(["13", "26", "53", "63", "72", "80", "100", "116", "127", "134", "147", "170"]);
 /** Names people use that the map does not have. */
 const SPOKEN: [name: string, key: string][] = [["septima", "k7"], ["decima", "k10"], ["autonorte", "k45"], ["autopista norte", "k45"], ["avenida jimenez", "c13"], ["jimenez", "c13"]];
 /** Two crossings further apart than this say little about what is between them. */
@@ -51,7 +54,7 @@ export class AddressBook {
 			});
 		}
 		// People also say "la Caracas" or "Boyacá" with no "avenida".
-		this.aliases = Object.entries(data.aliases)
+		this.aliases = [...Object.entries(data.aliases), ...Object.keys(data.grid).filter((k) => k.startsWith("@")).map((k): [string, string] => [canon(k.slice(1)), k])]
 			.flatMap(([name, key]): [string, string][] => [[name, key], [name.replace(/^avenida (de )?(la |el |los |las )?/, ""), key]])
 			.concat(SPOKEN)
 			.filter(([name]) => name.length > 2)
@@ -76,12 +79,13 @@ export class AddressBook {
 		if (!second) {
 			const m = BARE.exec(rest);
 			if (!m) return undefined;
-			second = { ...(first.key ? { key: build(first.key[0] === "c" ? "k" : "c", m, 1) } : { number: m[1] }), rest: rest.slice(m[0].length) };
+			second = { ...(first.key && first.key[0] !== "@" ? { key: build(first.key[0] === "c" ? "k" : "c", m, 1) } : { number: m[1] }), rest: rest.slice(m[0].length) };
 		}
 		// "Avenida 68" does not say its axis: it is the opposite of the other street.
-		const a = first.key ?? (second.key ? (second.key[0] === "c" ? "k" : "c") : "k") + first.number;
-		const b = second.key ?? (a[0] === "c" ? "k" : "c") + second.number;
-		if (a[0] === b[0]) return undefined;
+		const across = (key: string) => (key[0] === "c" ? "k" : "c");
+		const a = first.key ?? (second.key ? across(second.key) : CALLES.has(first.number!) ? "c" : "k") + first.number;
+		const b = second.key ?? across(a) + second.number;
+		if (a[0] === b[0] && a[0] !== "@") return undefined;
 		const south = (key: string) => (key[0] === "c" && !/[SE]$/.test(key) ? `${key}S` : key);
 		const plate = /^\s*[-–#]?\s*(\d{1,3})\b\s*(sur\b)?/.exec(second.rest);
 		const metersAlong = plate ? +plate[1] : 0;
@@ -97,7 +101,12 @@ export class AddressBook {
 		}
 		add(a, b);
 		// "Avenida 68 con 13" says no axis at all: the other way around is a different corner.
-		if (!first.key && !second.key) add(`c${first.number}`, `k${second.number}`);
+		if (!first.key && !second.key) add(across(a) + first.number, across(b) + second.number);
+		// "Américas con 68": the avenue has no axis either.
+		if (a[0] === "@" && !second.key) add(a, `k${second.number}`);
+		if (b[0] === "@" && !first.key) add(`c${first.number}`, b);
+		// "Suba Calle 100" can also be a station: with no such corner, look for it by name.
+		if (!out.length && (a[0] === "@" || b[0] === "@")) return undefined;
 		// "Sur" is easy to forget and moves the trip across the city: offer that reading too, but never alone.
 		if (out.length && (south(a) !== a || south(b) !== b)) add(south(a), south(b));
 		return out;
@@ -120,7 +129,8 @@ export class AddressBook {
 		const tail = cross.slice(1).replace(/^\d+/, "");
 		const side = /[SE]$/.exec(tail)?.[0] ?? "";
 		const number = parseInt(cross.slice(1), 10);
-		const crossings = [...row].map(([key, point]) => ({ number: parseInt(key.slice(1), 10), side: /[SE]$/.exec(key)?.[0] ?? "", key, point })).filter((c) => c.side === side);
+		if (cross[0] === "@") return { at: row.get(cross) };
+		const crossings = [...row].map(([key, point]) => ({ number: parseInt(key.slice(1), 10), side: /[SE]$/.exec(key)?.[0] ?? "", key, point })).filter((c) => c.key[0] === cross[0] && c.side === side);
 		const below = crossings.filter((c) => c.number < number).sort((a, b) => b.number - a.number)[0];
 		const above = crossings.filter((c) => c.number > number).sort((a, b) => a.number - b.number)[0];
 		const at = row.get(cross) ?? crossings.find((c) => c.number === number)?.point; // or the same number with another letter

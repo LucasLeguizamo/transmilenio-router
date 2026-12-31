@@ -1,5 +1,5 @@
 // Plain Spanish text of every answer: what an agent reads out loud and hosts without a UI show.
-import type { Alert, Arrival, Freshness, Place, RideLeg, StopRef, TripOption, TripPlan, Vehicle } from "./contract.ts";
+import type { Alert, Freshness, Place, RideLeg, StopRef, Transmilenio, TripOption, TripPlan, Vehicle } from "./contract.ts";
 
 export const LABELS: Record<TripOption["label"], string> = {
 	recommended: "Recomendada", fastest: "Llega antes", fewest_transfers: "Menos transbordos", least_walking: "Camina menos", alternative: "Otra opción",
@@ -49,10 +49,10 @@ export function placesText(query: string, list: Place[]): string {
 	return list.length ? [`Lugares para "${query}":`, ...listPlaces(list)].join("\n") : `No encontré lugares para "${query}".`;
 }
 
-export function arrivalsText({ stop, arrivals, realtime, alternatives }: { stop: StopRef; arrivals: Arrival[]; realtime: Freshness; alternatives: Place[] }): string {
+export function arrivalsText({ stop, arrivals, realtime, alternatives, notice }: Awaited<ReturnType<Transmilenio["arrivals"]>>): string {
 	const rows = arrivals.map((a) => `- ${a.route} hacia ${a.headsign}: ${wait(a.min)} (${hour(a.at)}, ${a.basis === "live" ? "en vivo" : "programado"})`);
 	return [
-		`Próximos buses en ${place(stop)}:`, ...(rows.length ? rows : ["No hay buses en los próximos 90 minutos."]), "", freshness(realtime),
+		`Próximos buses en ${place(stop)}:`, ...(rows.length ? rows : ["No hay buses en los próximos 90 minutos."]), "", freshness(realtime), ...(notice ? [notice] : []),
 		...(alternatives.length ? ["Otros paraderos con nombre parecido:", ...listPlaces(alternatives)] : []),
 	].join("\n");
 }

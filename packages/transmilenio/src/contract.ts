@@ -154,8 +154,8 @@ export interface Alert {
 export interface Transmilenio {
 	searchPlaces(query: string, limit?: number): Promise<Place[]>;
 	planTrip(req: TripRequest): Promise<TripPlan>;
-	/** `alternatives` are other stops with a similar name. */
-	arrivals(stop: string, opts?: { route?: string; limit?: number }): Promise<{ stop: StopRef; arrivals: Arrival[]; realtime: Freshness; alternatives: Place[] }>;
+	/** `alternatives` are other stops with a similar name. `notice` warns about an estimated timetable. */
+	arrivals(stop: string, opts?: { route?: string; limit?: number }): Promise<{ stop: StopRef; arrivals: Arrival[]; realtime: Freshness; alternatives: Place[]; notice?: string }>;
 	vehicles(filter?: { route?: string; bbox?: [w: number, s: number, e: number, n: number]; near?: { lat: number; lon: number; radiusM: number } }): Promise<{ vehicles: Vehicle[]; realtime: Freshness }>;
 	alerts(filter?: { route?: string; stop?: string }): Promise<{ alerts: Alert[]; realtime: Freshness }>;
 	route(code: string): Promise<{ routeId: string; route: string; name: string; system: System; color: string; directions: { routeId: string; headsign: string; stops: StopRef[]; geometry: LonLat[] }[] }>;

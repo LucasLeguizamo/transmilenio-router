@@ -1,5 +1,5 @@
 // Terminal views of the contract objects. Pure functions: value in, text out.
-import type { Alert, Arrival, Freshness, Place, RideLeg, StopRef, TripOption, TripPlan, Vehicle } from "./contract.ts";
+import type { Alert, Freshness, Place, RideLeg, StopRef, Transmilenio, TripOption, TripPlan, Vehicle } from "./contract.ts";
 import { hour, LABELS, plural, wait, where } from "./text-output.ts";
 
 export interface Style {
@@ -113,7 +113,7 @@ export function placesView(query: string, list: Place[], style: Style): string {
 	return list.length ? places(painter(style), list).join("\n") : `No encontré lugares para "${clean(query)}".`;
 }
 
-export function arrivalsView(r: { stop: StopRef; arrivals: Arrival[]; realtime: Freshness; alternatives: Place[] }, style: Style): string {
+export function arrivalsView(r: Awaited<ReturnType<Transmilenio["arrivals"]>>, style: Style): string {
 	const p = painter(style);
 	const badges = r.arrivals.map((a) => p.badge(a.route, a.color));
 	const width = Math.max(0, ...badges.map(size));
@@ -123,7 +123,7 @@ export function arrivalsView(r: { stop: StopRef; arrivals: Arrival[]; realtime: 
 		return `  ${pad(badges[i], width)}  ${pad(clean(a.headsign), Math.min(target, Math.max(12, style.width - width - 34)))}  ${min}  ${p.dim(`${hour(a.at)} ${a.basis === "live" ? "en vivo" : "programado"}`)}`;
 	});
 	return [
-		`${p.bold(clean(r.stop.name))}${where(r.stop) ? `  ${p.dim(where(r.stop))}` : ""}`, state(p, r.realtime), "",
+		`${p.bold(clean(r.stop.name))}${where(r.stop) ? `  ${p.dim(where(r.stop))}` : ""}`, state(p, r.realtime), ...(r.notice ? [p.warn(r.notice)] : []), "",
 		...(rows.length ? rows : ["  No hay buses en los próximos 90 minutos."]),
 		...(r.alternatives.length ? ["", "¿Buscabas otro paradero? Usa su id:", ...places(p, r.alternatives)] : []),
 	].join("\n");
