@@ -68,7 +68,7 @@ export const rides = (o: TripOption) => o.legs.filter((l): l is RideLeg => l.typ
 
 /** `StopRef` has the bare GTFS id. Everything that takes a place wants "stop:<id>". */
 export const stopPlace = (s: { id: string }) => `stop:${s.id}`;
-const slug = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const slug = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /** "/estacion/calle-72-10023". The id at the end finds the stop: names repeat and change. */
 export const stopHref = (s: { id: string; name: string }) => `/estacion/${[slug(s.name), encodeURIComponent(s.id)].filter(Boolean).join("-")}`;
 export const stopId = (param: string) => param.replace(/^stop:/, "").split("-").at(-1)!.slice(0, 40);

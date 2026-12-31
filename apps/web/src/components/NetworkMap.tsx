@@ -51,6 +51,15 @@ function specs(area: string): Spec[] {
 		route("cable", 3, 6),
 		{ switch: "picked", layer: { id: "picked-case", type: "line", source: "picked", filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": paper, "line-width": grow(6, 11) } } },
 		{ switch: "picked", layer: { id: "picked", type: "line", source: "picked", filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": grow(3.5, 7) } } },
+		{
+			// Many routes share a color: the code on the line tells them apart.
+			switch: "picked",
+			layer: {
+				id: "picked-codes", type: "symbol", source: "picked", filter: line,
+				layout: { "symbol-placement": "line", "symbol-spacing": 220, "text-field": ["get", "route"], "text-font": FONT, "text-size": 13, "text-rotation-alignment": "viewport", "text-padding": 6 },
+				paint: { "text-color": ["get", "ink"], "text-halo-color": ["get", "color"], "text-halo-width": 4 },
+			},
+		},
 		{ switch: "stops", layer: { id: "stops", type: "circle", source: "stops", minzoom: 12.5, paint: { "circle-color": paper, "circle-stroke-color": "#0a4a9c", "circle-radius": ["interpolate", ["linear"], ["zoom"], 12.5, 1.5, 16, 5], "circle-stroke-width": 1.5 } } },
 		{ switch: "picked", layer: { id: "picked-stops", type: "circle", source: "picked", minzoom: 11.5, filter: inGroup("picked", ""), paint: { "circle-color": paper, "circle-stroke-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 11.5, 1.5, 16, 5], "circle-stroke-width": 2 } } },
 		dots("cable", "cable-stations", "cable", "cable", [3, 7]),
@@ -165,10 +174,13 @@ export default function NetworkMap({ data, on, area, picked, buses }: Props) {
 			const content = describe(map, e);
 			if (content) popup = new Popup({ maxWidth: "17rem", className: "popup" }).setLngLat(e.lngLat).setDOMContent(content).addTo(map);
 		};
+		const close = (e: KeyboardEvent) => void (e.key === "Escape" && popup?.remove());
 		map.on("click", open);
+		document.addEventListener("keydown", close);
 		return () => {
 			popup?.remove();
 			map.off("click", open);
+			document.removeEventListener("keydown", close);
 		};
 	}, [map]);
 
