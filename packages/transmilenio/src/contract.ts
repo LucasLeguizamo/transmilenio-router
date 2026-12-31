@@ -116,6 +116,8 @@ export interface Freshness {
 export interface Arrival {
 	routeId: string;
 	route: string;
+	system: System;
+	color: string;
 	headsign: string;
 	at: string;
 	min: number;

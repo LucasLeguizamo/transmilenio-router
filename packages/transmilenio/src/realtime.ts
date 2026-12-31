@@ -5,6 +5,8 @@ import { type Feed, type FeedAlert, type FeedVehicle, decodeFeed } from "./proto
 import { congestion } from "./router.ts";
 import { epochOf, isoBogota } from "./time.ts";
 
+/** A bus this close to a stop is still at it. */
+const AT_STOP_M = 60;
 const BASE = "https://gtfs.transmilenio.gov.co";
 const TIMEOUT_MS = 6000;
 const MAX_BYTES = 12_000_000;
@@ -101,7 +103,7 @@ export function startSeconds(time: string | undefined): number | undefined {
 
 export interface Track {
 	pattern: number;
-	/** Position of the next stop in the pattern. */
+	/** Position in the pattern of the stop where the bus is, or else of the next one. */
 	next: number;
 	/** Departure of the trip in seconds of its service day, when the feed says it. */
 	start?: number;
@@ -129,25 +131,24 @@ export function track(net: Network, v: FeedVehicle, now: number): Track | undefi
 	const date = v.trip.startDate?.replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3");
 	const startEpoch = start !== undefined && date ? epochOf(date, start) : undefined;
 
-	// A loop visits a stop twice: the sequence tells which.
+	// The feed names the last stop the bus served, not the next one: across 7,265 buses in two
+	// snapshots 78% were past it, 17% at it and 0.5% before it. A loop visits a stop twice: the sequence tells which.
 	const expected = (v.stopSequence ?? 1) - 1;
-	let next = -1;
+	let last = -1;
 	p.s.forEach((s, i) => {
-		if (s === stop && (next < 0 || Math.abs(i - expected) < Math.abs(next - expected))) next = i;
+		if (s === stop && (last < 0 || Math.abs(i - expected) < Math.abs(last - expected))) last = i;
 	});
 	const factor = congestion(p, start ?? ((now - 5 * 3600) % 86_400));
-	let left = 0;
-	if (next > 0) {
-		const [a, b] = [net.stops[p.s[next - 1]], net.stops[p.s[next]]];
-		const segment = metersBetween([a.lon, a.lat], [b.lon, b.lat]);
-		const share = segment > 1 ? Math.min(1, metersBetween([v.lon, v.lat], [b.lon, b.lat]) / segment) : 0;
-		left = share * (p.t[next] - p.t[next - 1]) * factor;
-	}
+	const metersTo = (i: number) => metersBetween([v.lon, v.lat], [net.stops[p.s[i]].lon, net.stops[p.s[i]].lat]);
+	const gone = metersTo(last);
+	const atStop = gone < AT_STOP_M || last === p.s.length - 1;
+	const next = atStop ? last : last + 1;
+	const done = atStop ? 0 : (gone / (gone + metersTo(next))) * (p.t[next] - p.t[last]);
 	// Before its first stop a bus waits for its departure time.
-	const waiting = next <= 1 && startEpoch !== undefined && startEpoch > v.at;
+	const waiting = last === 0 && atStop && startEpoch !== undefined && startEpoch > v.at;
 	return {
 		pattern, next, start, date,
-		eta: (i) => (waiting ? startEpoch + p.t[i] * factor : v.at + left + (p.t[i] - p.t[next]) * factor),
+		eta: (i) => (waiting ? startEpoch + p.t[i] * factor : v.at + (p.t[i] - p.t[last] - done) * factor),
 		planned: (i) => (startEpoch === undefined ? undefined : startEpoch + p.t[i] * factor),
 	};
 }
