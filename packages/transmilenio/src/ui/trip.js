@@ -94,6 +94,7 @@ function map(option, buses) {
 	const at = ([lon, lat]) => [width / 2 + (lon - (west + east) / 2) * scale, height / 2 - (lat - (south + north) / 2) * scale];
 	const path = (line) => line.map((p, i) => `${i ? "L" : "M"}${at(p).map((n) => n.toFixed(1)).join(" ")}`).join("");
 	const layers = [[], [], []];
+	const named = [];
 	for (const leg of legs) {
 		const d = path(leg.geometry);
 		if (leg.type === "walk") { layers[0].push(h("path", { d, fill: "none", stroke: "var(--dim)", "stroke-width": 3, "stroke-dasharray": "1 7", "stroke-linecap": "round" })); continue; }
@@ -102,7 +103,10 @@ function map(option, buses) {
 		for (const stop of [leg.board, leg.alight]) {
 			const [x, y] = at([stop.lon, stop.lat]);
 			const left = x > width * 0.6;
-			layers[1].push(h("circle", { cx: x, cy: y, r: 6, fill: "var(--bg)", stroke: leg.color, "stroke-width": 4 }), h("text", { x: x + (left ? -12 : 12), y: y + 4, "text-anchor": left ? "end" : "start", fill: "var(--ink)", stroke: "var(--soft)", "stroke-width": 4, "paint-order": "stroke" }, stop.name));
+			// Two stops of one transfer are almost the same spot: one name is enough.
+			const crowded = named.some(([a, b]) => Math.abs(a - x) < 90 && Math.abs(b - y) < 14);
+			if (!crowded) named.push([x, y]);
+			layers[1].push(h("circle", { cx: x, cy: y, r: 6, fill: "var(--bg)", stroke: leg.color, "stroke-width": 4 }), crowded ? "" : h("text", { x: x + (left ? -12 : 12), y: y + 4, "text-anchor": left ? "end" : "start", fill: "var(--ink)", stroke: "var(--soft)", "stroke-width": 4, "paint-order": "stroke" }, stop.name));
 		}
 	}
 	const colors = new Map(rides(option).map((r) => [r.routeId, r.color]));
