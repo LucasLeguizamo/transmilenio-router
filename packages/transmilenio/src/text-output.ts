@@ -19,16 +19,16 @@ export const freshness = (r: Freshness) =>
 	: r.status === "stale" ? `Los datos en vivo están atrasados${r.at ? ` (última señal a las ${hour(r.at)})` : ""}: estos horarios son los programados.`
 	: "Sin datos en vivo en este momento: estos horarios son los programados.";
 
-const liveText = (ride: RideLeg) => (ride.live?.length ? `. En vivo: ${ride.live.map((a) => (a.min <= 0 ? "llegando" : `en ${a.min} min`)).join(", ")}` : "");
+const liveText = (ride: RideLeg) => (ride.live?.length ? `. Buses en vivo: ${ride.live.map((a) => (a.min <= 0 ? "llegando" : `en ${a.min} min`)).join(", ")}` : "");
 
 const listPlaces = (list: Place[]) => list.map((p) => `- ${p.name} (${p.detail}) [${p.id}]`);
 
 export function optionText(o: TripOption, i: number): string[] {
-	const lines = [`${i + 1}. ${LABELS[o.label]}: ${o.durationMin} min, sales ${o.departs} y llegas ${o.arrives}${o.date ? ` del ${o.date}` : ""}. ${o.transfers ? plural(o.transfers, "transbordo") : "Sin transbordos"}, ${o.walkMin} min a pie.`];
+	const lines = [`${i + 1}. ${LABELS[o.label]}: ${o.durationMin} min, sales ${o.departs} y llegas ${o.arrives}${o.basis === "live" ? ", según los buses en vivo" : ""}${o.date ? ` del ${o.date}` : ""}. ${o.transfers ? plural(o.transfers, "transbordo") : "Sin transbordos"}, ${o.walkMin} min a pie.`];
 	for (const leg of o.legs) {
 		if (leg.type === "walk") lines.push(leg.transfer && leg.from === leg.to ? `   - Cambia de paradero o vagón en ${leg.to} (${leg.min} min)` : `   - Camina ${leg.min} min hasta ${leg.to}`);
 		else {
-			lines.push(`   - Toma ${leg.route} hacia ${leg.headsign} en ${place(leg.board)} a las ${leg.departs}; baja en ${leg.alight.name} a las ${leg.arrives} (${plural(leg.stops.length - 1, "parada")})${liveText(leg)}`);
+			lines.push(`   - Toma ${leg.route} hacia ${leg.headsign} en ${place(leg.board)} a las ${leg.departs} (${leg.basis === "live" ? "en vivo" : "programado"}); baja en ${leg.alight.name} a las ${leg.arrives} (${plural(leg.stops.length - 1, "parada")})${liveText(leg)}`);
 			for (const a of leg.alerts ?? []) lines.push(`     Aviso: ${a.title}. ${a.text}`);
 		}
 	}

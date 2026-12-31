@@ -28,7 +28,8 @@ const Place = z.object({ id: z.string(), name: z.string(), detail: z.string(), k
 const Stop = z.object({ id: z.string(), name: z.string(), code: z.string().optional(), car: z.string().optional(), door: z.string().optional(), lat: z.number(), lon: z.number() });
 const Realtime = z.object({ status: z.enum(["live", "stale", "unavailable"]), at: z.string().optional(), source: z.enum(["transmilenio", "croma"]).optional() });
 const System = z.enum(["trunk", "feeder", "dual", "zonal", "cable"]);
-const Arrival = z.object({ routeId: z.string(), route: z.string(), system: System, color: z.string(), headsign: z.string(), at: z.string(), min: z.number(), basis: z.enum(["live", "scheduled"]), delayMin: z.number().optional(), vehicleId: z.string().optional() });
+const Basis = z.enum(["live", "scheduled"]);
+const Arrival = z.object({ routeId: z.string(), route: z.string(), system: System, color: z.string(), headsign: z.string(), at: z.string(), min: z.number(), basis: Basis, delayMin: z.number().optional(), vehicleId: z.string().optional() });
 const Alert = z.object({ id: z.string(), title: z.string(), text: z.string(), routes: z.array(z.string()), stopIds: z.array(z.string()), effect: z.string().optional(), until: z.string().optional() });
 const Vehicle = z.object({
 	id: z.string(), routeId: z.string(), route: z.string(), system: System, color: z.string(), headsign: z.string().optional(), lat: z.number(), lon: z.number(),
@@ -37,10 +38,10 @@ const Vehicle = z.object({
 const Walk = z.object({ type: z.literal("walk"), from: z.string(), to: z.string(), min: z.number(), meters: z.number(), transfer: z.boolean().optional() });
 const Ride = z.object({
 	type: z.literal("ride"), routeId: z.string(), route: z.string(), routeName: z.string(), system: System, color: z.string(), headsign: z.string(), board: Stop, alight: Stop,
-	departs: z.string(), arrives: z.string(), min: z.number(), waitMin: z.number(), stopCount: z.number(), live: z.array(Arrival).optional(), alerts: z.array(Alert).optional(),
+	departs: z.string(), arrives: z.string(), basis: Basis, min: z.number(), waitMin: z.number(), stopCount: z.number(), live: z.array(Arrival).optional(), alerts: z.array(Alert).optional(),
 });
 const Option = z.object({
-	id: z.string(), label: z.enum(["recommended", "fastest", "fewest_transfers", "least_walking", "alternative"]), recommended: z.boolean(), date: z.string().optional(), departs: z.string(), arrives: z.string(),
+	id: z.string(), label: z.enum(["recommended", "fastest", "fewest_transfers", "least_walking", "alternative"]), recommended: z.boolean(), date: z.string().optional(), departs: z.string(), arrives: z.string(), basis: Basis,
 	durationMin: z.number(), transfers: z.number(), walkMin: z.number(), waitMin: z.number(), legs: z.array(z.discriminatedUnion("type", [Walk, Ride])),
 });
 const Trip = z.object({

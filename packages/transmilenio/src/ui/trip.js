@@ -48,7 +48,7 @@ function otherReadings(title, side, places, plan) {
 
 function details(plan, option, buses) {
 	const facts = [`Sales ${option.departs}, llegas ${option.arrives}`, option.transfers ? `${option.transfers} transbordo${option.transfers > 1 ? "s" : ""}` : "sin transbordos", `${option.walkMin} min a pie`];
-	return [h("p", { class: "dim", style: "margin-bottom:8px" }, `${option.date ? `${option.date}. ` : ""}${facts.join(", ")}`), map(option, buses), h("ol", { class: "trip" }, steps(plan, option))];
+	return [h("p", { class: "dim", style: "margin-bottom:8px" }, `${option.date ? `${option.date}. ` : ""}${facts.join(", ")}`, option.basis === "live" && aging(". Horas según los buses en vivo", ". Horas según los buses de ese momento")), map(option, buses), h("ol", { class: "trip" }, steps(plan, option))];
 }
 
 function row(kind, time, color, ...what) {
@@ -64,11 +64,13 @@ function steps(plan, option) {
 		}
 		const between = (leg.stops ?? []).slice(1, -1);
 		const count = leg.stops ? leg.stops.length - 1 : leg.stopCount;
-		out.push(row("board", leg.departs, leg.color,
+		const time = h("span", { class: leg.basis === "live" ? "live" : "" }, leg.departs);
+		out.push(row("board", time, leg.color,
 			h("div", {}, sign(leg.route, leg.color), " hacia ", h("strong", {}, leg.headsign)),
 			h("div", {}, "Sube en ", h("strong", {}, leg.board.name), where(leg.board) && `. ${where(leg.board)}`),
 			leg.live?.length ? h("div", { class: "next" }, h("span", { class: "live" }, aging("En vivo", "Se esperaba")), leg.live.map((a) => h("span", {}, aging([a.min <= 0 ? "llegando" : `en ${a.min} min`, h("span", { class: "dim" }, ` (${hour(a.at)})`)], hour(a.at)))))
 				: h("div", { class: "next dim" }, `Programado a las ${leg.departs}`),
+			leg.live?.length && leg.basis !== "live" && h("div", { class: "next dim" }, `Programado a las ${leg.departs}`),
 			(leg.alerts ?? []).map((a) => h("p", { class: "warn" }, `${a.title}. ${a.text}`)),
 			between.length ? h("details", {}, h("summary", {}, `${count} paradas, ${leg.min} min`), h("ol", { class: "stops" }, between.map((s) => h("li", { style: "display:list-item" }, s.name)))) : h("div", { class: "dim" }, `${count} parada${count === 1 ? "" : "s"}, ${leg.min} min`),
 		));

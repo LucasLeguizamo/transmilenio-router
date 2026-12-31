@@ -16,6 +16,7 @@ The visual language is [Geist](https://vercel.com/geist), Vercel's design system
 ## Rules
 
 - Live and scheduled times differ by typeface, shape and words, never only by color. Green badges are reserved for live data.
+- The times of a trip are a photo of the moment of the plan. After three minutes they stop saying "en vivo". The page never plans again on its own, because the rider may be on the way to that bus: a button does it.
 - If a poll fails, live times disappear and the page says so. Old data is never shown as live.
 - The route color comes from the core. `routePaint` picks white or dark text for a contrast of at least 4.5:1.
 - The trip is complete without the map, without WebGL and without JavaScript.

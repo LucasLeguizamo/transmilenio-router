@@ -2,11 +2,11 @@ import type { Alert, Arrival, Freshness, Leg, LonLat, Place, Transmilenio, TripO
 import { Croma } from "./croma.ts";
 import { TripError } from "./errors.ts";
 import { metersBetween } from "./geo.ts";
-import { Network, type Route, walkSeconds } from "./network.ts";
+import { Network, type Pattern, type Route, walkSeconds } from "./network.ts";
 import { Places } from "./places.ts";
 import type { FeedVehicle } from "./protobuf.ts";
-import { Realtime, track } from "./realtime.ts";
-import { type Access, type Day, type Journey, LONG_WAIT_S, departuresOf, rank, search, waiting } from "./router.ts";
+import { Realtime, type Track, track } from "./realtime.ts";
+import { type Access, type Day, type Journey, LONG_WAIT_S, type Trip, departuresOf, rank, search, waiting } from "./router.ts";
 import { bogota, clock, epochOf, isoBogota, parseDate, parseTime, serviceDay, shiftDate } from "./time.ts";
 
 export type * from "./contract.ts";
@@ -33,6 +33,8 @@ const LIVE_WINDOW_S = 90 * 60;
 const ARRIVALS_WINDOW_S = 90 * 60;
 const EARLY_MORNING_S = 4 * 3600;
 const LATE_START_S = 30 * 60;
+/** Of the trips that left longer ago than this, those without a bus in the feed almost never get one. */
+const GHOST_S = 5 * 60;
 const KMH = 3.6;
 
 const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
@@ -92,7 +94,8 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 		return direct < NEXT_DOOR_M ? onFoot : rank([...pool, ...onFoot], from);
 	}
 
-	function toOption(j: Journey, origin: Place, destination: Place): TripOption {
+	/** `readyAt` gets the second of the day at which the rider can board each ride. */
+	function toOption(j: Journey, origin: Place, destination: Place, readyAt: Map<Leg, number>): TripOption {
 		const at = (stop: number): LonLat => [net.stops[stop].lon, net.stops[stop].lat];
 		const [start, end]: LonLat[] = [[origin.lon, origin.lat], [destination.lon, destination.lat]];
 		const legs: Leg[] = [];
@@ -115,19 +118,21 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				const p = net.patterns[part.pattern];
 				const route = net.routes[p.r];
 				const stops = p.s.slice(part.board, part.alight + 1).map((s) => net.stopRef(s));
-				legs.push({
-					type: "ride", routeId: route.id, route: net.sign(part.pattern, part.board), routeName: route.name, system: route.system, color: route.color,
+				const leg: Leg = {
+					type: "ride", basis: part.live ? "live" : "scheduled", routeId: route.id, route: net.sign(part.pattern, part.board), routeName: route.name, system: route.system, color: route.color,
 					headsign: net.headsign(part.pattern, part.alight), board: stops[0], alight: stops.at(-1)!,
 					departs: clock(part.departs), arrives: clock(part.arrives), min: minutes(part.arrives - part.departs),
 					waitMin: Math.max(0, Math.round((part.departs - ready) / 60)), stops, geometry: net.geometry(part.pattern, part.board, part.alight),
-				});
+				};
+				legs.push(leg);
+				readyAt.set(leg, ready);
 				ready = part.arrives;
 			}
 		}
 		const rides = legs.filter((l) => l.type === "ride");
 		return {
 			id: [clock(j.departs).replace(":", ""), ...rides.map((r) => `${r.routeId}.${r.board.id}`)].join("-") || "walk",
-			label: "alternative", recommended: false,
+			label: "alternative", recommended: false, basis: rides.some((r) => r.basis === "live") ? "live" : "scheduled",
 			departs: clock(j.departs), arrives: clock(j.arrives), durationMin: Math.round(j.arrives / 60) - Math.round(j.departs / 60), // the same rounding as the times next to it
 			transfers: Math.max(0, rides.length - 1),
 			walkMin: legs.reduce((sum, l) => sum + (l.type === "walk" ? l.min : 0), 0),
@@ -164,16 +169,32 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 		};
 	};
 
-	async function attachLive(built: TripOption[], date: string): Promise<Freshness> {
-		const [{ vehicles, realtime: fresh }, { alerts }] = await Promise.all([realtime.vehicles(), realtime.alerts()]);
+	/** The buses on the street, placed on their routes and turned into trips of `date` for the router. */
+	async function fleet(date: string): Promise<{ fresh: Freshness; tracks: { v: FeedVehicle; t: Track }[]; live: Map<Pattern, Trip[]>; gone: (route: number, start: number) => boolean }> {
+		const { vehicles, realtime: fresh } = await realtime.vehicles();
+		const [now, midnight] = [nowS(), epochOf(date, 0)];
+		const tracks = fresh.status === "live" ? vehicles.flatMap((v) => { const t = track(net, v, now); return t ? [{ v, t }] : []; }) : [];
+		const live = new Map<Pattern, Trip[]>();
+		const tracked = new Set<number>();
+		const running = new Set<string>();
+		for (const { v, t } of tracks) {
+			const p = net.patterns[t.pattern];
+			tracked.add(p.r);
+			// A night bus belongs to the day before: its departure is negative today.
+			if (t.start !== undefined) running.add(`${p.r}:${epochOf(t.date ?? date, t.start) - midnight}`);
+			const trip = { start: t.eta(t.next) - midnight - p.t[t.next] * t.factor, factor: t.factor, live: v.id, first: t.next };
+			live.set(p, [...(live.get(p) ?? []), trip]);
+		}
+		// A route with no bus in the feed keeps its timetable: maybe its buses do not report.
+		return { fresh, tracks, live, gone: (route, start) => running.has(`${route}:${start}`) || (tracked.has(route) && midnight + start < now - GHOST_S) };
+	}
+
+	async function attachLive(built: TripOption[], date: string, { tracks }: Awaited<ReturnType<typeof fleet>>, readyAt: Map<Leg, number>): Promise<void> {
+		const { alerts } = await realtime.alerts();
 		const now = nowS();
-		const rides = built.flatMap((o) => o.legs.filter((l) => l.type === "ride"));
-		const routes = new Set(rides.map((r) => r.routeId));
-		const tracks = fresh.status === "live" ? vehicles.filter((v) => v.trip.routeId && routes.has(v.trip.routeId)).flatMap((v) => { const t = track(net, v, now); return t ? [{ v, t }] : []; }) : [];
-		for (const ride of rides) {
+		for (const ride of built.flatMap((o) => o.legs.filter((l) => l.type === "ride"))) {
 			const [board, alight] = [net.stopIndex(ride.board.id)!, net.stopIndex(ride.alight.id)!];
-			let ready = epochOf(date, parseTime(ride.departs)) - ride.waitMin * 60;
-			if (ready < now - 43_200) ready += 86_400; // boards after midnight
+			const ready = epochOf(date, readyAt.get(ride) ?? 0);
 			ride.live = tracks
 				.filter(({ v }) => v.trip.routeId === ride.routeId)
 				.flatMap(({ v, t }) => {
@@ -187,7 +208,6 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			const own = alerts.filter((a) => a.entities.some((e) => e.routeId === ride.routeId)).map(toAlert);
 			if (own.length) ride.alerts = own;
 		}
-		return fresh;
 	}
 
 	/** Alerts reach us as notes between dispatchers. Say what they mean with the names of the routes and stops. */
@@ -240,12 +260,12 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			if (metersBetween([origin.place.lon, origin.place.lat], [destination.place.lon, destination.place.lat]) < 20) throw new TripError("invalid_input", `El origen y el destino son el mismo lugar: ${origin.place.name}.`);
 			const isSoon = Math.abs(epochOf(date, from) - nowS()) <= LIVE_WINDOW_S;
 			const live = isSoon && req.live !== false;
-			const cancelled = live ? await realtime.cancelled(net, date) : undefined;
+			const [cancelled, buses] = live ? await Promise.all([realtime.cancelled(net, date), fleet(date)]) : [];
 
 			const notices: string[] = [];
 			for (const [text, r] of [[req.origin, origin], [req.destination, destination]] as const)
 				if (r.alternatives.length) notices.push(`"${text.trim().slice(0, 80)}" puede ser varios lugares. Usé ${r.place.name} (${r.place.detail}).`);
-			const plan = (d: string, at: number, c?: Day["cancelled"]) => journeys(origin.place, destination.place, at, dayOf(d, at, c), maxBuses, req.trunkOnly ?? false);
+			const plan = (d: string, at: number, c?: Day["cancelled"]) => journeys(origin.place, destination.place, at, { ...dayOf(d, at, c), ...(buses && d === date ? { live: buses.live, gone: buses.gone } : {}) }, maxBuses, req.trunkOnly ?? false);
 			let list = plan(date, from, cancelled);
 			let later: string | undefined;
 			const today = serviceDay(net.services, date);
@@ -256,7 +276,8 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				list = plan(other, 0, live ? await realtime.cancelled(net, other) : undefined);
 				if (list.length) later = other;
 			}
-			const options = list.map((j) => toOption(j, origin.place, destination.place));
+			const readyAt = new Map<Leg, number>();
+			const options = list.map((j) => toOption(j, origin.place, destination.place, readyAt));
 			label(list, options);
 			const first = clock(Math.min(...list.map((j) => j.departs)));
 			for (const [i, j] of list.entries()) if (waiting(j) >= 45 * 60) notices.push(`La opción ${i + 1} tiene ${Math.round(waiting(j) / 60)} minutos de espera entre buses.`);
@@ -270,8 +291,9 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			else if (Math.min(...list.map((j) => j.departs)) - from >= LATE_START_S) notices.push(`A las ${clock(from)} todavía no hay servicio para este viaje. El primero sale a las ${first}.`);
 
 			let fresh: Freshness = { status: "unavailable" };
-			if (live && !later) {
-				fresh = await attachLive(options, date);
+			if (buses && !later) {
+				fresh = buses.fresh;
+				await attachLive(options, date, buses, readyAt);
 				if (fresh.status !== "live") notices.push("No hay datos en vivo en este momento. Los horarios son los programados.");
 			} else if (req.live === false) notices.push("Consulta de horarios programados, sin solicitar datos en vivo.");
 			else if (!live) notices.push("Horarios programados. Los buses en vivo aparecen cuando el viaje sale en los próximos 90 minutos.");
@@ -294,20 +316,13 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			});
 			const now = nowS();
 			const { date, seconds } = bogota(now);
-			const [{ vehicles, realtime: official }, cancelled] = await Promise.all([realtime.vehicles(), realtime.cancelled(net, date)]);
+			const [{ fresh: official, tracks, gone }, cancelled] = await Promise.all([fleet(date), realtime.cancelled(net, date)]);
 			let fresh = official;
 			const out: Arrival[] = [];
-			const running = new Set<string>(); // route and epoch of departure: a night bus belongs to the day before
-			const key = (routeId: string, day: string, start: number) => `${routeId}:${epochOf(day, start)}`;
 			if (fresh.status === "live") {
 				const positions = new Map<number, number[]>();
 				for (const [pattern, position] of calls) positions.set(pattern, [...(positions.get(pattern) ?? []), position]);
-				const routes = new Set([...positions.keys()].map((p) => net.routes[net.patterns[p].r].id));
-				for (const v of vehicles) {
-					if (!v.trip.routeId || !routes.has(v.trip.routeId)) continue;
-					const t = track(net, v, now);
-					if (!t) continue;
-					if (t.start !== undefined) running.add(key(v.trip.routeId, t.date ?? date, t.start));
+				for (const { v, t } of tracks) {
 					const position = positions.get(t.pattern)?.find((i) => i >= t.next);
 					const arrival = position === undefined ? undefined : liveArrival(v, t, position, now);
 					if (arrival && Date.parse(arrival.at) / 1000 - now <= ARRIVALS_WINDOW_S) out.push(arrival);
@@ -331,7 +346,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				if (covered.has(r.id)) continue;
 				const { fixed, headways } = departuresOf(p, day);
 				const add = (start: number, passes: number) => {
-					if (passes < seconds || passes > seconds + ARRIVALS_WINDOW_S || running.has(key(r.id, date, start))) return;
+					if (passes < seconds || passes > seconds + ARRIVALS_WINDOW_S || gone(p.r, start)) return;
 					out.push({ routeId: r.id, route: net.sign(pattern, position), system: r.system, color: r.color, headsign: net.headsign(pattern, position), at: isoBogota(epochOf(date, passes)), min: Math.round((passes - seconds) / 60), basis: "scheduled" });
 				};
 				for (const { start, factor } of fixed) add(start, start + p.t[position] * factor);

@@ -80,3 +80,6 @@ export function tripHref(from: Pick<Place, "id" | "name">, to: Pick<Place, "id" 
 	}
 	return `/?${q}`;
 }
+
+/** The same trip keeps its key when its times change. */
+export const optionKey = (o: TripOption) => rides(o).map((r) => `${r.routeId}@${r.board.id}`).join(">") || "walk";

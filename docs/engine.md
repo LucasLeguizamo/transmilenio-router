@@ -34,6 +34,13 @@ Holidays use the Sunday service of the feed. The feed lists them only some month
 
 Trips the operator cancelled in the live feed are skipped. There were about 3,600 on 30 December 2026.
 
+When the trip leaves within 90 minutes, the search runs over the buses on the street, so live data decides the times, the duration and the order of the options:
+
+- Each bus in the feed joins the search as a trip of its pattern, from the next stop on, and replaces its trip in the timetable.
+- On a route with buses in the feed, a trip that left more than 5 minutes ago and has no bus is dropped. On 30 December 2026 at 23:40 the feed had a bus for about 80% of the trips under way, and those without one almost never got it later. A route with no bus at all in the feed keeps its timetable.
+- A bus can come early, so the trip leaves with 2 minutes to spare before a live bus.
+- `basis` on each ride and option says `live` or `scheduled`. A trip can mix both.
+
 ## Live buses
 
 The official feeds are cached for 15 seconds (positions) and 60 seconds (cancellations and alerts), and concurrent requests share one download.

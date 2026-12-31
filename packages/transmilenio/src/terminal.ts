@@ -75,6 +75,7 @@ function diagram(p: Paint, style: Style, plan: TripPlan, o: TripOption): string[
 		const rail = p.ink(leg.color, "┃");
 		row(leg.departs, dot, stop(leg.board));
 		row("", rail, `${p.badge(leg.route, leg.color)} hacia ${clean(leg.headsign)}`);
+		if (leg.live?.length && leg.basis === "scheduled") row("", rail, p.dim(`Programado a las ${leg.departs}`));
 		row("", rail, leg.live?.length ? `${p.live("En vivo:")} ${leg.live.map((a) => (a.min <= 0 ? "llegando" : `en ${a.min} min`)).join(", ")}` : p.dim(`Programado a las ${leg.departs}`));
 		row("", rail, p.dim(`${plural(leg.stops.length - 1, "parada")}, ${leg.min} min`));
 		for (const a of leg.alerts ?? []) row("", rail, p.warn(`Aviso: ${clean(a.title)}. ${clean(a.text)}`));

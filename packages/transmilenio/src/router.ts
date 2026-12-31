@@ -4,6 +4,8 @@ import type { Network, Pattern } from "./network.ts";
 import { DAY } from "./time.ts";
 
 export const TRANSFER_MARGIN_S = 60;
+/** A live bus can come earlier than expected: be at the stop before it. */
+export const LIVE_MARGIN_S = 120;
 
 /** A stop you can walk to from the origin, or from which you can walk to the destination. */
 export interface Access {
@@ -18,6 +20,19 @@ export interface Day {
 	previous?: string[];
 	/** Trips the operator cancelled: route index -> departure seconds of today, negative for the day before. */
 	cancelled?: Map<number, Set<number>>;
+	/** Buses on the street now, as trips of their pattern. */
+	live?: Map<Pattern, Trip[]>;
+	/** Trips of the timetable that a live bus replaces, or that should be on the street and are not. */
+	gone?: (route: number, start: number) => boolean;
+}
+
+/** One run of a pattern. `factor` is its running time over the average: in the feed all trips of a pattern are the same profile, stretched. */
+export interface Trip {
+	start: number;
+	factor: number;
+	/** Vehicle id of a live bus, and the first position it has not passed yet. `start` is then where the profile begins, not a real departure. */
+	live?: string;
+	first?: number;
 }
 
 export interface Search {
@@ -33,7 +48,7 @@ export type Part =
 	| ({ type: "access" } & Access)
 	| ({ type: "egress" } & Access)
 	| { type: "transfer"; from: number; to: number; seconds: number; meters: number }
-	| { type: "ride"; pattern: number; board: number; alight: number; departs: number; arrives: number; start: number };
+	| { type: "ride"; pattern: number; board: number; alight: number; departs: number; arrives: number; start: number; live?: string };
 
 export interface Journey {
 	departs: number;
@@ -47,8 +62,8 @@ type Ride = Extract<Part, { type: "ride" }>;
 type Label = { type: "access"; access: Access } | { type: "ride"; ride: Ride } | { type: "transfer"; from: number; seconds: number; meters: number; ride: Ride };
 
 interface Departures {
-	/** Every trip in order, with its running time over the average of the pattern. In the feed all trips of a pattern are the same profile, stretched. */
-	fixed: { start: number; factor: number }[];
+	/** Every trip in order. */
+	fixed: Trip[];
 	headways: number[][];
 	minFactor: number;
 	maxFactor: number;
@@ -72,7 +87,7 @@ export function congestion(p: Pattern, start: number, active: string[]): number 
 
 export function departuresOf(p: Pattern, day: Day): Departures {
 	const cancelled = day.cancelled?.get(p.r);
-	const trips = (s: string) => (p.v[s] ?? []).map((start, i) => ({ start, factor: factorOf(p, s, i) }));
+	const trips = (s: string): Trip[] => (p.v[s] ?? []).map((start, i) => ({ start, factor: factorOf(p, s, i) }));
 	let fixed = day.active.flatMap(trips);
 	const headways = day.active.flatMap((s) => p.fq?.[s] ?? []);
 	const length = p.t[p.t.length - 1];
@@ -81,6 +96,9 @@ export function departuresOf(p: Pattern, day: Day): Departures {
 		for (const [a, b, headway] of p.fq?.[s] ?? []) if (b + length > DAY) headways.push([a - DAY, b - DAY, headway]);
 	}
 	if (cancelled) fixed = fixed.filter(({ start }) => !cancelled.has(start));
+	const { gone } = day;
+	if (gone) fixed = fixed.filter(({ start }) => !gone(p.r, start));
+	fixed.push(...(day.live?.get(p) ?? []));
 	let [minFactor, maxFactor] = [1, 1];
 	for (const { factor } of fixed) {
 		minFactor = Math.min(minFactor, factor);
@@ -91,7 +109,7 @@ export function departuresOf(p: Pattern, day: Day): Departures {
 
 /** First trip of the pattern that passes position `i` at or after `ready`. */
 function firstTrip(p: Pattern, i: number, ready: number, { fixed, headways, minFactor, maxFactor }: Departures) {
-	let best: { start: number; factor: number; passes: number } | undefined;
+	let best: (Trip & { passes: number }) | undefined;
 	let low = 0;
 	let high = fixed.length;
 	const limit = ready - p.t[i] * maxFactor;
@@ -102,10 +120,10 @@ function firstTrip(p: Pattern, i: number, ready: number, { fixed, headways, minF
 	}
 	// A faster trip can overtake the one before it: look until no later trip can win.
 	for (let k = low; k < fixed.length; k++) {
-		const { start, factor } = fixed[k];
+		const { start, factor, live, first = 0 } = fixed[k];
 		if (best && start + p.t[i] * minFactor >= best.passes) break;
 		const passes = start + p.t[i] * factor;
-		if (passes >= ready && (!best || passes < best.passes)) best = { start, factor, passes };
+		if (i >= first && passes >= ready && (!best || passes < best.passes)) best = { start, factor, live, passes };
 	}
 	for (const [from, to, headway] of headways) {
 		const start = Math.max(from, from + Math.ceil((ready - p.t[i] - from) / headway) * headway);
@@ -154,7 +172,7 @@ export function search(net: Network, { access, egress, from, day, maxBuses, allo
 				const stop = p.s[i];
 				const passes = trip ? trip.start + p.t[i] * trip.factor : Infinity;
 				if (trip && passes < arrivalByBus[stop] && passes < bound) {
-					const ride: Ride = { type: "ride", pattern, board, alight: i, departs: trip.start + p.t[board] * trip.factor, arrives: passes, start: trip.start };
+					const ride: Ride = { type: "ride", pattern, board, alight: i, departs: trip.start + p.t[board] * trip.factor, arrives: passes, start: trip.start, live: trip.live };
 					arrivalByBus[stop] = passes;
 					byBus[round].set(stop, ride);
 					if (passes < arrival[stop]) {
@@ -217,7 +235,7 @@ function rebuild(net: Network, labels: Map<number, Label>[], last: Ride, round: 
 	const firstRide = parts[1] as Ride;
 	return {
 		// Leave just in time for the first bus.
-		departs: Math.max(from, firstRide.departs - first.seconds),
+		departs: Math.max(from, firstRide.departs - first.seconds - (firstRide.live ? LIVE_MARGIN_S : 0)),
 		arrives: last.arrives + egress.seconds,
 		buses: parts.filter((p) => p.type === "ride").length,
 		walkSeconds: parts.reduce((sum, p) => sum + (p.type === "ride" ? 0 : p.seconds), 0),

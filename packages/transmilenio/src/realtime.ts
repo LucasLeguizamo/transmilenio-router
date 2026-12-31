@@ -109,6 +109,8 @@ export interface Track {
 	/** Departure of the trip in seconds of its service day, when the feed says it. */
 	start?: number;
 	date?: string;
+	/** Running time over the average of the pattern. */
+	factor: number;
 	/** Epoch seconds at which the bus reaches a position of the pattern. */
 	eta(position: number): number;
 	/** Same for the timetable. */
@@ -149,7 +151,7 @@ export function track(net: Network, v: FeedVehicle, now: number): Track | undefi
 	// Before its first stop a bus waits for its departure time.
 	const waiting = last === 0 && atStop && startEpoch !== undefined && startEpoch > v.at;
 	return {
-		pattern, next, start, date,
+		pattern, next, start, date, factor,
 		eta: (i) => (waiting ? startEpoch + p.t[i] * factor : v.at + (p.t[i] - p.t[last] - done) * factor),
 		planned: (i) => (startEpoch === undefined ? undefined : startEpoch + p.t[i] * factor),
 	};
