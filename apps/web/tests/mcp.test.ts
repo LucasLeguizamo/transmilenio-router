@@ -26,3 +26,14 @@ it("refuses batches, oversized bodies and broken JSON before doing any work", as
 	expect(GET().status).toBe(405);
 	expect(spy).not.toHaveBeenCalled();
 });
+
+it("serves each view with its own script and styles", async () => {
+	const [trip, arrivals] = await Promise.all(
+		["trip", "arrivals"].map(async (name) => (await read(await post(JSON.stringify(call("resources/read", { uri: `ui://transmilenio/${name}.html` }))))).result.contents[0].text as string),
+	);
+	expect(trip).not.toBe(arrivals);
+	for (const html of [trip, arrivals]) {
+		expect(html).toContain("--bg:");
+		expect(html).toContain("ui/initialize");
+	}
+});
