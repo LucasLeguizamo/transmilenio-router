@@ -113,7 +113,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 		return {
 			id: [clock(j.departs).replace(":", ""), ...rides.map((r) => `${r.routeId}.${r.board.id}`)].join("-") || "walk",
 			label: "alternative", recommended: false,
-			departs: clock(j.departs), arrives: clock(j.arrives), durationMin: minutes(j.arrives - j.departs),
+			departs: clock(j.departs), arrives: clock(j.arrives), durationMin: Math.round(j.arrives / 60) - Math.round(j.departs / 60), // the same rounding as the times next to it
 			transfers: Math.max(0, rides.length - 1),
 			walkMin: legs.reduce((sum, l) => sum + (l.type === "walk" ? l.min : 0), 0),
 			waitMin: rides.reduce((sum, r) => sum + r.waitMin, 0),
