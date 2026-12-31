@@ -51,6 +51,8 @@ export interface RideLeg {
 	alight: StopRef;
 	departs: string;
 	arrives: string;
+	/** "live" when the times of this ride come from the position of its bus, "scheduled" when they come from the timetable. */
+	basis: "live" | "scheduled";
 	min: number;
 	waitMin: number;
 	/** Every stop from boarding to alighting, both included. */
@@ -71,6 +73,8 @@ export interface TripOption {
 	date?: string;
 	departs: string;
 	arrives: string;
+	/** "live" when at least one ride is timed by its live bus. */
+	basis: "live" | "scheduled";
 	durationMin: number;
 	transfers: number;
 	walkMin: number;

@@ -753,6 +753,16 @@ details[open] > summary > .icon:last-child {
 	flex: none;
 	font-weight: 600;
 	white-space: nowrap;
+	text-align: right;
+}
+.stop-row time small {
+	display: block;
+	font-weight: 400;
+	color: var(--muted);
+}
+.stop-row .time-live,
+.stop-row .time-live small {
+	color: var(--green-900);
 }
 .stop-name {
 	font-weight: 600;

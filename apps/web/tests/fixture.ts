@@ -11,6 +11,7 @@ export const options: TripOption[] = [
 		"recommended": true,
 		"departs": "17:32",
 		"arrives": "18:16",
+		"basis": "scheduled",
 		"durationMin": 44,
 		"transfers": 1,
 		"walkMin": 11,
@@ -18,6 +19,7 @@ export const options: TripOption[] = [
 		"legs": [
 			{
 				"type": "ride",
+				"basis": "scheduled",
 				"routeId": "12061",
 				"route": "KA334",
 				"routeName": "A334 Porciuncula || K334 Fontibon Versalles",
@@ -111,6 +113,7 @@ export const options: TripOption[] = [
 			},
 			{
 				"type": "ride",
+				"basis": "scheduled",
 				"routeId": "13271",
 				"route": "B16",
 				"routeName": "Terminal",
@@ -235,6 +238,7 @@ export const options: TripOption[] = [
 		"recommended": false,
 		"departs": "12:04",
 		"arrives": "12:47",
+		"basis": "scheduled",
 		"durationMin": 43,
 		"transfers": 1,
 		"walkMin": 11,
@@ -242,6 +246,7 @@ export const options: TripOption[] = [
 		"legs": [
 			{
 				"type": "ride",
+				"basis": "scheduled",
 				"routeId": "11419",
 				"route": "CA124",
 				"routeName": "A124 Germania || C124 Bilbao",
@@ -335,6 +340,7 @@ export const options: TripOption[] = [
 			},
 			{
 				"type": "ride",
+				"basis": "scheduled",
 				"routeId": "13271",
 				"route": "B16",
 				"routeName": "Terminal",

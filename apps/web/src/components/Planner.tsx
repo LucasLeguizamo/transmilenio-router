@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import type { Place, TripPlan } from "transmilenio";
-import { rides, tripHref } from "@/lib/format";
+import { optionKey, rides, tripHref } from "@/lib/format";
 import type { PageQuery } from "@/lib/schema";
 import { Icon } from "./Icon";
 import { PlaceField, type End } from "./PlaceField";
@@ -37,26 +37,29 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 	const [pending, startTransition] = useTransition();
 	const [from, setFrom] = useState<End>({ text: query.de, id: query.o });
 	const [to, setTo] = useState<End>({ text: query.a, id: query.d });
-	const [selected, setSelected] = useState(0);
+	/** Route by route, not by position: new live times can change the order. */
+	const [chosen, setChosen] = useState("");
 	const [locating, setLocating] = useState(false);
 	const [editing, setEditing] = useState(false);
 	const [note, setNote] = useState("");
 	/** A trip that uses the rider's position. It is asked by POST and never reaches the URL. */
-	const [mine, setMine] = useState<{ plan: TripPlan | null; error: string | null } | null>(null);
+	const [mine, setMine] = useState<{ plan: TripPlan | null; error: string | null; body: object } | null>(null);
 
 	// A new trip in the URL (search, link, back button) resets the form without remounting the map.
-	const [seen, setSeen] = useState(query);
-	if (seen !== query) {
-		setSeen(query);
+	const asking = JSON.stringify(query);
+	const [seen, setSeen] = useState(asking);
+	if (seen !== asking) {
+		setSeen(asking);
 		setFrom({ text: query.de, id: query.o });
 		setTo({ text: query.a, id: query.d });
-		setSelected(0);
+		setChosen("");
 		setMine(null);
 		setEditing(false);
 	}
 
 	const plan = mine ? mine.plan : serverPlan;
 	const error = mine ? mine.error : serverError;
+	const selected = Math.max(0, plan?.options.findIndex((o) => optionKey(o) === chosen) ?? 0);
 	const option = plan?.options[selected];
 	const legs = useMemo(() => (option ? rides(option).filter((l) => l.live) : []), [option]);
 	const live = useLive(legs);
@@ -72,23 +75,27 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 	const lines = useMemo(() => option?.legs.map((l) => (l.type === "ride" ? { color: l.color, geometry: l.geometry, stops: l.stops } : { geometry: l.geometry })) ?? [], [option]);
 
 	/** Plans with the places in the request body, for the time in the form. */
-	const planPrivately = (origin: string, destination: string) =>
+	function planPrivately(origin: string, destination: string) {
+		const data = new FormData(form.current ?? undefined);
+		const timed = data.get("salida") === "hora";
+		setChosen("");
+		askPrivately({ origin, destination, ...(timed && { date: data.get("fecha") || undefined, time: data.get("hora") || undefined }) });
+	}
+	const askPrivately = (body: object) =>
 		startTransition(async () => {
-			const data = new FormData(form.current ?? undefined);
-			const timed = data.get("salida") === "hora";
-			const body = { origin, destination, ...(timed && { date: data.get("fecha") || undefined, time: data.get("hora") || undefined }) };
 			let next: typeof mine;
 			try {
 				const res = await fetch("/api/v1/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 				const answer = await res.json();
-				next = res.ok ? { plan: answer, error: null } : { plan: null, error: answer.error.message };
+				next = res.ok ? { plan: answer, error: null, body } : { plan: null, error: answer.error.message, body };
 			} catch {
-				next = { plan: null, error: "No hay conexión. Revisa tu internet y vuelve a buscar." };
+				next = { plan: null, error: "No hay conexión. Revisa tu internet y vuelve a buscar.", body };
 			}
 			setMine(next);
 			setEditing(false);
-			setSelected(0);
 		});
+	/** Asks again with the buses of this moment. Never on its own: the rider may be on the way to the bus on the screen. */
+	const refresh = () => (mine ? askPrivately(mine.body) : startTransition(() => router.refresh()));
 
 	function submit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
@@ -269,7 +276,13 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 								{n}
 							</p>
 						))}
-						<Trip plan={plan} selected={selected} onSelect={setSelected} live={live} />
+						<Trip plan={plan} selected={selected} onSelect={(i) => setChosen(optionKey(plan.options[i]))} live={live} />
+						{legs.length > 0 && (
+							<button type="button" className="quiet js" onClick={refresh} disabled={pending}>
+								<Icon name="clock" />
+								{pending ? "Actualizando…" : "Actualizar con los buses de ahora"}
+							</button>
+						)}
 						{!mine && (
 							<button type="button" className="quiet js" onClick={share}>
 								<Icon name="share" />

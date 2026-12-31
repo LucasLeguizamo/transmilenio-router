@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Arrival, Freshness, RideLeg, StopRef, TripOption, TripPlan, WalkLeg } from "transmilenio";
-import { clock, day, distance, duration, LABEL, metersBetween, rides, routePaint, stopHref, SYSTEM, today, transfers } from "@/lib/format";
+import { clock, day, distance, duration, LABEL, metersBetween, optionKey, rides, routePaint, stopHref, SYSTEM, today, transfers } from "@/lib/format";
 import { Icon } from "./Icon";
 import { DataTime, NextBuses, Plate } from "./signs";
 import { legKey, type Live } from "./useLive";
@@ -37,6 +37,20 @@ function Door({ stop }: { stop: StopRef }) {
 	);
 }
 
+/** Where the time of a ride comes from. It is a photo of the moment of the plan: after three minutes it stops being live. */
+const LIFE_MS = 3 * 60_000;
+const isFresh = (plan: TripPlan) => plan.realtime.status === "live" && Date.now() - Date.parse(plan.realtime.at ?? "") < LIFE_MS;
+
+function RideTime({ at, leg, plan }: { at: string; leg: RideLeg; plan: TripPlan }) {
+	const live = leg.basis === "live" && isFresh(plan);
+	return (
+		<time dateTime={at} className={live ? "time-live" : undefined}>
+			{clock(at)}
+			<small>{live ? "en vivo" : leg.basis === "live" ? "estimado" : "según horario"}</small>
+		</time>
+	);
+}
+
 function Ride({ leg, plan, live }: { leg: RideLeg; plan: TripPlan; live: Live | null }) {
 	const { bg } = routePaint(leg.color);
 	const now = liveLeg(leg, plan, live);
@@ -55,7 +69,7 @@ function Ride({ leg, plan, live }: { leg: RideLeg; plan: TripPlan; live: Live | 
 						{leg.board.code && leg.system !== "trunk" ? ` · paradero ${leg.board.code.replace(/_TM$/i, "")}` : ""}
 					</p>
 				</div>
-				<time dateTime={leg.departs}>{clock(leg.departs)}</time>
+				<RideTime at={leg.departs} leg={leg} plan={plan} />
 			</div>
 			<div className="take">
 				<p className="take-route">
@@ -101,7 +115,7 @@ function Ride({ leg, plan, live }: { leg: RideLeg; plan: TripPlan; live: Live | 
 						{leg.alight.name}
 					</p>
 				</div>
-				<time dateTime={leg.arrives}>{clock(leg.arrives)}</time>
+				<RideTime at={leg.arrives} leg={leg} plan={plan} />
 			</div>
 		</li>
 	);
@@ -156,7 +170,7 @@ export function Trip({ plan, selected, onSelect, live }: Props) {
 			{hasLive && <DataTime realtime={live?.realtime ?? plan.realtime} />}
 			<ol className="trips">
 				{plan.options.map((o, i) => (
-					<li key={o.id}>
+					<li key={optionKey(o)}>
 						{/* Native details: opens without JavaScript, and `name` keeps one open at a time. */}
 						<details name="opcion" open={i === selected} onToggle={(e) => e.currentTarget.open && onSelect(i)}>
 							<summary>
@@ -169,6 +183,7 @@ export function Trip({ plan, selected, onSelect, live }: Props) {
 								<span className="muted trip-effort">
 									{rides(o).length ? `${transfers(o.transfers)} · ` : ""}
 									{duration(o.walkMin)} a pie
+									{o.basis === "live" && (isFresh(plan) ? " · con los buses en vivo" : " · con los buses de hace un rato")}
 								</span>
 								<Icon name="down" />
 							</summary>

@@ -65,25 +65,39 @@ test("arrivals mix live and scheduled and say which is which", async () => {
 	assert.equal(vehicles.find((v) => v.id === "bus7")?.nextStopId, stop(8).id);
 });
 
-test("trips carry live buses that the rider can still catch", async () => {
-	const { tm } = engine({ "positions.pb": positions(NOW, [bus(7, 0.5)]) });
-	const plan = await tm.planTrip({ origin: `stop:${stop(9).id}`, destination: `stop:${stop(12).id}`, maxTransfers: 0 });
+const ridesOf = (plan: Awaited<ReturnType<ReturnType<typeof createTransmilenio>["planTrip"]>>, routeId: string) =>
+	plan.options.flatMap((option) => option.legs.flatMap((ride) => (ride.type === "ride" && ride.routeId === routeId ? [{ option, ride }] : [])));
+const clockIn = (min: number) => new Date((NOW + min * 60 - 5 * 3600) * 1000).toISOString().slice(11, 16);
+
+test("the live bus sets the departure, the arrival and the duration of the trip", async () => {
+	const ask = (file: Uint8Array) => engine({ "positions.pb": file }).tm.planTrip({ origin: `stop:${stop(9).id}`, destination: `stop:${stop(12).id}`, maxTransfers: 0 });
+	const plan = await ask(positions(NOW, [bus(8, 0.9)]));
 	assert.equal(plan.realtime.status, "live");
-	const ride = plan.options.flatMap((o) => o.legs).find((l) => l.type === "ride" && l.routeId === b16.id);
-	assert.ok(ride?.type === "ride" && ride.live?.[0].vehicleId === "bus7" && ride.live[0].basis === "live");
+	const [{ option, ride }] = ridesOf(plan, b16.id);
+	assert.deepEqual([option.basis, ride.basis, ride.live?.[0].vehicleId], ["live", "live", "bus8"]);
+	assert.ok(Math.abs(Date.parse(ride.live![0].at) / 1000 - at(DATE, ride.departs) / 1000) <= 30, "boards when the bus comes");
+	assert.ok(ridesOf(await ask(empty(NOW)), b16.id).every((r) => r.ride.basis === "scheduled" && r.option.basis === "scheduled"), "no bus, no live times");
+	// The same bus far behind: the plan does not promise the time of the timetable.
+	const late = ridesOf(await ask(positions(NOW, [bus(1, 0.5)])), b16.id);
+	assert.ok(late.every(({ ride: r }) => r.departs > clockIn(5)), JSON.stringify(late.map((r) => r.ride.departs)));
+});
+
+test("a trip that should be on the street and has no bus is not offered, unless its route has no buses in the feed", async () => {
+	const scheduled = async (file: Uint8Array) => (await engine({ "positions.pb": file }).tm.arrivals(`stop:${stop(9).id}`, { route: b16.id, limit: 50 })).arrivals.filter((a) => a.basis === "scheduled").map((a) => a.min);
+	const [some, none] = [await scheduled(positions(NOW, [bus(13, 0.5)])), await scheduled(empty(NOW))];
+	assert.ok(none[0] < 10 && some[0] > none[0] && some.length < none.length, JSON.stringify({ some, none }));
 });
 
 test("SITP street buses are live at the stop and in the trip, like TransMilenio", async () => {
 	const route = net.routeById("14071")!; // A610-H610
 	const { s } = net.patterns[route.patterns[0]];
-	const [from, next, board, alight] = [14, 15, 20, 28].map((i) => net.stops[s[i]]);
-	const street: Bus = { id: "sitp", routeId: route.id, stopId: from.id, sequence: 15, at: NOW, lat: (from.lat + next.lat) / 2, lon: (from.lon + next.lon) / 2 };
+	const [from, next, board, alight] = [19, 20, 20, 28].map((i) => net.stops[s[i]]);
+	const street: Bus = { id: "sitp", routeId: route.id, stopId: from.id, sequence: 20, at: NOW, lat: (from.lat + next.lat) / 2, lon: (from.lon + next.lon) / 2 };
 	const { tm } = engine({ "positions.pb": positions(NOW, [street]) });
 	const { arrivals } = await tm.arrivals(`stop:${board.id}`, { limit: 30 });
 	assert.ok(arrivals.some((a) => a.vehicleId === "sitp" && a.system === "zonal" && a.basis === "live"));
 	const plan = await tm.planTrip({ origin: `stop:${board.id}`, destination: `stop:${alight.id}`, date: DATE, time: "10:00" });
-	const rides = plan.options.flatMap((o) => o.legs.flatMap((l) => (l.type === "ride" && l.routeId === route.id ? [l] : [])));
-	assert.ok(rides.some((r) => r.live?.some((a) => a.vehicleId === "sitp")), "the trip shows the live SITP bus");
+	assert.ok(ridesOf(plan, route.id).some(({ ride }) => ride.basis === "live" && ride.live?.[0].vehicleId === "sitp"), "the trip rides the live SITP bus");
 });
 
 test("an old feed is stale: nothing in it is shown as live", async () => {
