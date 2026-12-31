@@ -51,6 +51,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .trip ol.stops { margin: 4px 0 0; padding-left: 18px; }
 .next { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; margin-top: 3px; }
 .live { color: var(--live); font-weight: 600; }
+.aged, .old .fresh, .old .bus { display: none; }
+.old .aged { display: inline; }
+.old .state.live, .old .live { color: var(--dim); }
+.old .state .dot { background: none; border: 2px solid currentColor; }
 .warn { border-left: 3px solid #d98200; padding: 2px 0 2px 8px; font-size: 13px; margin-top: 4px; }
 .else { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }
 .else div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { getToolUiResourceUri, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { TripPlan } from "../src/contract.ts";
 import { createTransmilenio } from "../src/index.ts";
 import { arrivalsView, tripView } from "../src/terminal.ts";
@@ -47,13 +48,14 @@ test("MCP over stdio: tools, a trip, an ambiguous place, an error and the views"
 		const { resources } = await client.listResources();
 		assert.equal(resources.length, 2);
 		for (const tool of tools) {
-			const uri = (tool._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri;
+			const uri = getToolUiResourceUri(tool);
 			if (!uri) continue;
 			const [view] = (await client.readResource({ uri })).contents as { mimeType: string; text: string }[];
-			assert.equal(view.mimeType, "text/html;profile=mcp-app");
+			assert.equal(view.mimeType, RESOURCE_MIME_TYPE);
 			assert.match(view.text, /default-src 'none'/);
-			assert.ok(!/(?:src|href)=|innerHTML|insertAdjacentHTML|https?:\/\/(?!www\.w3\.org)/.test(view.text), "self-contained and built without HTML strings");
-			assert.equal(view.text.match(/<\/script>/g)?.length, 1);
+			const [sdk, own, ...more] = [...view.text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+			assert.ok(sdk.includes("ui/initialize") && own.includes("McpApps.App") && !more.length, "the official SDK, then our code");
+			assert.ok(!/(?:src|href)=|innerHTML|insertAdjacentHTML|https?:\/\/(?!www\.w3\.org)/.test(view.text.replace(sdk, () => "")), "self-contained and built without HTML strings");
 		}
 	} finally {
 		await client.close();

@@ -9,13 +9,15 @@ const TRIP_VIEW = "ui://transmilenio/trip.html";
 const ARRIVALS_VIEW = "ui://transmilenio/arrivals.html";
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 
-// --- Views: one self-contained HTML file each, no network access ---
+// --- Views: the official MCP Apps SDK and our code in one self-contained HTML file each, no network access ---
+// The SDK is bundled by the build, so running from src reads it from dist too.
+const sdk = () => readFileSync(new URL(/* turbopackIgnore: true */ "../dist/ui/sdk.js", import.meta.url), "utf8");
 const asset = (name: string) => readFileSync(new URL(/* turbopackIgnore: true */ `./ui/${name}`, import.meta.url), "utf8");
 const view = (title: string, script: string) => `<!doctype html>
 <html lang="es-CO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>${title}</title><style>${asset("view.css")}</style></head>
-<body><main id="app" aria-live="polite"><p class="note">Cargando…</p></main><script>${asset("bridge.js")}
+<body><main id="app" aria-live="polite"><p class="note">Cargando…</p></main><script>${sdk()}</script><script>${asset("bridge.js")}
 ${asset(script)}</script></body></html>`;
 
 // --- Schemas ---

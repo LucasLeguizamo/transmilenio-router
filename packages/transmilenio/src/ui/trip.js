@@ -67,7 +67,7 @@ function steps(plan, option) {
 		out.push(row("board", leg.departs, leg.color,
 			h("div", {}, sign(leg.route, leg.color), " hacia ", h("strong", {}, leg.headsign)),
 			h("div", {}, "Sube en ", h("strong", {}, leg.board.name), where(leg.board) && `. ${where(leg.board)}`),
-			leg.live?.length ? h("div", { class: "next" }, h("span", { class: "live" }, "En vivo"), leg.live.map((a) => h("span", {}, a.min <= 0 ? "llegando" : `en ${a.min} min`, h("span", { class: "dim" }, ` (${hour(a.at)})`))))
+			leg.live?.length ? h("div", { class: "next" }, h("span", { class: "live" }, aging("En vivo", "Se esperaba")), leg.live.map((a) => h("span", {}, aging([a.min <= 0 ? "llegando" : `en ${a.min} min`, h("span", { class: "dim" }, ` (${hour(a.at)})`)], hour(a.at)))))
 				: h("div", { class: "next dim" }, `Programado a las ${leg.departs}`),
 			(leg.alerts ?? []).map((a) => h("p", { class: "warn" }, `${a.title}. ${a.text}`)),
 			between.length ? h("details", {}, h("summary", {}, `${count} paradas, ${leg.min} min`), h("ol", { class: "stops" }, between.map((s) => h("li", { style: "display:list-item" }, s.name)))) : h("div", { class: "dim" }, `${count} parada${count === 1 ? "" : "s"}, ${leg.min} min`),
@@ -86,7 +86,8 @@ function map(option, buses) {
 	const lons = points.map((p) => p[0]);
 	const lats = points.map((p) => p[1]);
 	const [west, east, south, north] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
-	const [width, pad] = [640, 34];
+	// Drawn at the size of the screen, so names stay readable on a phone.
+	const [width, pad] = [Math.min(640, Math.max(280, innerWidth - 28)), 34];
 	const spanX = Math.max(east - west, 0.002);
 	const spanY = Math.max(north - south, 0.002);
 	const scale = Math.min((width - 2 * pad) / spanX, 300 / spanY);
@@ -117,5 +118,5 @@ function map(option, buses) {
 		count++;
 		layers[2].push(h("g", { class: "bus", transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, h("title", {}, `${bus.route} a las ${hour(bus.at)}`), h("rect", { x: -7, y: -7, width: 14, height: 14, rx: 4, fill: "var(--ink)" }), h("rect", { x: -4, y: -4, width: 8, height: 5, rx: 1.5, fill: "var(--bg)" })));
 	}
-	return h("svg", { class: "map", viewBox: `0 0 ${width} ${Math.round(height)}`, role: "img", "aria-label": `Mapa del recorrido${count ? ` con ${count} buses en vivo` : ""}` }, layers);
+	return h("svg", { class: "map", viewBox: `0 0 ${width} ${Math.round(height)}`, role: "img", "aria-label": `Mapa del recorrido${count ? ` con ${count} bus${count > 1 ? "es" : ""}` : ""}` }, layers);
 }
