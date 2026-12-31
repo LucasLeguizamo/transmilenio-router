@@ -1,6 +1,6 @@
 // Terminal views of the contract objects. Pure functions: value in, text out.
 import type { Alert, Freshness, Place, RideLeg, StopRef, Transmilenio, TripOption, TripPlan, Vehicle } from "./contract.ts";
-import { hour, LABELS, plural, wait, where } from "./text-output.ts";
+import { alertsText, hour, LABELS, plural, vehiclesText, wait, where } from "./text-output.ts";
 
 export interface Style {
 	/** Bits of color of the output: 1 means none. */
@@ -87,7 +87,7 @@ function diagram(p: Paint, style: Style, plan: TripPlan, o: TripOption): string[
 
 export function tripView(plan: TripPlan, style: Style, selected = 0): string {
 	const p = painter(style);
-	const out = [`${p.bold(clean(plan.origin.name))} → ${p.bold(clean(plan.destination.name))}`, p.dim(clean(plan.destination.detail)), state(p, plan.realtime), ""];
+	const out = [`${p.bold(clean(plan.origin.name))} → ${p.bold(clean(plan.destination.name))}`, p.dim(`Origen: ${clean(plan.origin.detail)} [${clean(plan.origin.id)}]`), p.dim(`Destino: ${clean(plan.destination.detail)} [${clean(plan.destination.id)}]`), state(p, plan.realtime), ""];
 	const chosen = plan.options[selected];
 	if (chosen) {
 		const label = Math.max(...plan.options.map((o) => LABELS[o.label].length));
@@ -132,7 +132,7 @@ export function arrivalsView(r: Awaited<ReturnType<Transmilenio["arrivals"]>>, s
 
 export function vehiclesView(route: string, { vehicles, realtime }: { vehicles: Vehicle[]; realtime: Freshness }, stops: Map<string, string>, style: Style): string {
 	const p = painter(style);
-	if (!vehicles.length) return realtime.status === "live" ? `No hay buses de la ruta ${clean(route)} en la vía ahora.` : "No pude consultar los buses en vivo en este momento.";
+	if (!vehicles.length) return realtime.status === "live" ? `No hay buses de la ruta ${clean(route)} en la vía ahora.` : vehiclesText(vehicles, realtime, 0);
 	const rows = vehicles.map((v) => {
 		const next = v.nextStopId && stops.get(v.nextStopId);
 		return `  ${p.badge(v.route, v.color)} ${v.headsign ? `hacia ${clean(v.headsign)}` : ""}${next ? `, próxima parada ${p.bold(clean(next))}` : ""}  ${p.dim(`${v.lat}, ${v.lon} a las ${hour(v.at)}`)}`;
@@ -143,6 +143,6 @@ export function vehiclesView(route: string, { vehicles, realtime }: { vehicles: 
 
 export function alertsView({ alerts, realtime }: { alerts: Alert[]; realtime: Freshness }, style: Style): string {
 	const p = painter(style);
-	if (!alerts.length) return realtime.status === "unavailable" ? "No pude consultar los avisos del servicio en este momento." : "No hay avisos vigentes en los datos oficiales.";
+	if (!alerts.length || realtime.status !== "live") return alertsText(alerts, realtime).split("\n").map(clean).join("\n");
 	return alerts.map((a) => `${p.warn("▲")} ${p.bold(clean(a.title))}${a.until ? p.dim(`  hasta las ${hour(a.until)}`) : ""}\n  ${wrap(clean(a.text), style.width - 2, "  ")}`).join("\n\n");
 }

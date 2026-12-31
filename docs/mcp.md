@@ -8,17 +8,20 @@ All are read-only and return `structuredContent` that matches their output schem
 
 | Tool | Input | View |
 |---|---|---|
-| `plan_trip` | `origin`, `destination`, `date?`, `time?`, `maxTransfers?`, `trunkOnly?` | `ui://transmilenio/trip.html` |
+| `plan_trip` | `origin`, `destination`, `date?`, `time?`, `maxTransfers?`, `trunkOnly?`, `live?` | `ui://transmilenio/trip.html` |
 | `search_places` | `query`, `limit?` | |
 | `stop_arrivals` | `stop`, `route?`, `limit?` | `ui://transmilenio/arrivals.html` |
 | `live_buses` | `route?` or `near?`, `limit?` | |
 | `service_alerts` | `route?`, `stop?` | |
+| `route_info` | `route` | |
 
 **Ambiguous places.** `plan_trip` answers with its best reading and lists the others in `originAlternatives` and `destinationAlternatives`, each with an id to ask again. The server instructions tell the agent to ask the rider when the words do not settle it.
 
+**Route variants.** `route_info` lists the representative directions. Variants may serve additional stops. Use `stop_arrivals` for current service at a specific stop or `plan_trip` for a journey at a specific time.
+
 **Size.** `structuredContent` leaves out geometry and intermediate stops, so a trip costs the model about 7 KB. The full plan and the buses on its routes travel in `_meta`, which only the view reads.
 
-**Errors.** What the rider can fix comes back as `isError` with a message in Spanish. Anything else is logged to stderr and answered with a generic message.
+**Errors.** Domain errors that the rider can fix come back as `isError` with a stable error code in brackets and a message in Spanish. The MCP SDK handles input schema errors. Unexpected engine errors are logged to stderr and answered with a generic message.
 
 ## Views
 
