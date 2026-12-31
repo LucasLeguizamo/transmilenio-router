@@ -26,7 +26,7 @@ export const SYSTEM: Record<System, string> = {
 
 export const LABEL: Record<TripOption["label"], string> = {
 	recommended: "La que más te sirve",
-	fastest: "La más rápida",
+	fastest: "Llega antes",
 	fewest_transfers: "Menos transbordos",
 	least_walking: "La que menos camina",
 	alternative: "Otra opción",

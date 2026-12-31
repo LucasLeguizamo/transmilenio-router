@@ -63,3 +63,27 @@ test("search respects its limit", async () => {
 	assert.equal((await tm.searchPlaces("santa", 3)).length, 3);
 	assert.ok((await tm.searchPlaces("santa", 9999)).length <= 20);
 });
+
+test("corners missing from the map are placed by their neighbors, and \"Sur\" is never the only answer", () => {
+	const corners: [query: string, lat: number, lon: number][] = [
+		["Avenida Caracas con calle 63", 4.6494, -74.0655], ["Av Caracas con calle 45", 4.6325, -74.0676], ["Carrera 14 # 63-20", 4.6496, -74.065],
+		["NQS con calle 26", 4.6275, -74.081], ["Av 68 con calle 26", 4.6563, -74.1045], ["la septima con 72", 4.6548, -74.0555], ["Autonorte con 127", 4.7085, -74.0535],
+	];
+	for (const [query, lat, lon] of corners) {
+		const { place } = places.resolve(query);
+		assert.ok(away(place, [lat, lon]) < 350, `${query} -> ${place.name} ${place.lat},${place.lon}`);
+	}
+	for (const avenue of ["caracas", "carrera 30", "av 68", "avenida boyaca"])
+		for (let calle = 5; calle <= 100; calle += 5) {
+			let name = "";
+			try { name = places.resolve(`${avenue} con calle ${calle}`).place.name; } catch { /* not found is honest */ }
+			assert.doesNotMatch(name, /Sur/, `${avenue} con calle ${calle}`);
+		}
+	assert.ok(places.resolve("Av 68 con 13").alternatives.some((p) => p.name === "Calle 68 con Carrera 13"), "no axis: both readings");
+});
+
+test("nicknames work, and a word that only looks similar is not a match", () => {
+	for (const [nickname, lat, lon] of [["Zona Rosa", 4.6668, -74.053], ["zona T", 4.6668, -74.053], ["la nacho", 4.6382, -74.084], ["El Dorado", 4.6976, -74.1407]] as const)
+		assert.ok(away(places.resolve(nickname).place, [lat, lon]) < 900, nickname);
+	assert.throws(() => places.resolve("zona q"), { name: "TripError" });
+});

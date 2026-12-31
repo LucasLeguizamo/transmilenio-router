@@ -26,6 +26,11 @@ export function streetName(key: string): string {
 	return `${axis === "c" ? "Calle" : "Carrera"} ${number}${letter.toUpperCase()}${bis ? ` Bis${bisLetter ? ` ${bisLetter.toUpperCase()}` : ""}` : ""}${side ? (side === "S" ? " Sur" : " Este") : ""}`;
 }
 
+/** Names people use that the map does not have. */
+const SPOKEN: [name: string, key: string][] = [["septima", "k7"], ["decima", "k10"], ["autonorte", "k45"], ["autopista norte", "k45"], ["avenida jimenez", "c13"], ["jimenez", "c13"]];
+/** Two crossings further apart than this say little about what is between them. */
+const MAX_GAP_M = 1500;
+
 export interface Address {
 	/** Clean form that parses back to the same point. */
 	text: string;
@@ -48,7 +53,8 @@ export class AddressBook {
 		// People also say "la Caracas" or "Boyacá" with no "avenida".
 		this.aliases = Object.entries(data.aliases)
 			.flatMap(([name, key]): [string, string][] => [[name, key], [name.replace(/^avenida (de )?(la |el |los |las )?/, ""), key]])
-			.filter(([name]) => name.length > 3)
+			.concat(SPOKEN)
+			.filter(([name]) => name.length > 2)
 			.sort((a, b) => b[0].length - a[0].length);
 	}
 
@@ -69,20 +75,20 @@ export class AddressBook {
 		let second = this.street(rest);
 		if (!second) {
 			const m = BARE.exec(rest);
-			if (!m || !first.key) return undefined;
-			second = { key: build(first.key[0] === "c" ? "k" : "c", m, 1), rest: rest.slice(m[0].length) };
+			if (!m) return undefined;
+			second = { ...(first.key ? { key: build(first.key[0] === "c" ? "k" : "c", m, 1) } : { number: m[1] }), rest: rest.slice(m[0].length) };
 		}
 		// "Avenida 68" does not say its axis: it is the opposite of the other street.
-		const a = first.key ?? (second.key && (second.key[0] === "c" ? "k" : "c") + first.number);
-		const b = second.key ?? (first.key && (first.key[0] === "c" ? "k" : "c") + second.number);
-		if (!a || !b || a[0] === b[0]) return undefined;
+		const a = first.key ?? (second.key ? (second.key[0] === "c" ? "k" : "c") : "k") + first.number;
+		const b = second.key ?? (a[0] === "c" ? "k" : "c") + second.number;
+		if (a[0] === b[0]) return undefined;
 		const south = (key: string) => (key[0] === "c" && !/[SE]$/.test(key) ? `${key}S` : key);
 		const plate = /^\s*[-–#]?\s*(\d{1,3})\b\s*(sur\b)?/.exec(second.rest);
 		const metersAlong = plate ? +plate[1] : 0;
 		const out: Address[] = [];
 		const add = (x: string, y: string) => {
 			const point = this.corner(x, y, metersAlong);
-			if (point) out.push({ text: plate ? `${streetName(x)} # ${streetName(y).replace(/^\w+ | Sur$/g, "")} - ${plate[1]}${y.endsWith("S") ? " Sur" : ""}` : `${streetName(x)} con ${streetName(y)}`, point });
+			if (point && !out.some((o) => metersBetween(o.point, point) < 50)) out.push({ text: plate ? `${streetName(x)} # ${streetName(y).replace(/^\w+ | Sur$/g, "")} - ${plate[1]}${y.endsWith("S") ? " Sur" : ""}` : `${streetName(x)} con ${streetName(y)}`, point });
 		};
 		// In "Carrera 7 # 72-41 Sur" the last word belongs to the calle.
 		if (plate?.[2]) {
@@ -90,8 +96,10 @@ export class AddressBook {
 			return out;
 		}
 		add(a, b);
-		// "Sur" is easy to forget and moves the trip across the city: offer that reading too.
-		if (south(a) !== a || south(b) !== b) add(south(a), south(b));
+		// "Avenida 68 con 13" says no axis at all: the other way around is a different corner.
+		if (!first.key && !second.key) add(`c${first.number}`, `k${second.number}`);
+		// "Sur" is easy to forget and moves the trip across the city: offer that reading too, but never alone.
+		if (out.length && (south(a) !== a || south(b) !== b)) add(south(a), south(b));
 		return out;
 	}
 
@@ -105,28 +113,33 @@ export class AddressBook {
 		return alias && { key: alias[1], rest: plain.slice(alias[0].length) };
 	}
 
-	/** Corner of two streets, moved `meters` along the first one towards higher numbers. */
-	private corner(street: string, cross: string, meters: number): LonLat | undefined {
+	/** Where a street meets another, from the crossings we know along the first one. */
+	private crossing(street: string, cross: string): { at?: LonLat; wide?: LonLat; above?: LonLat } {
 		const row = this.grid.get(street);
-		if (!row) return undefined;
+		if (!row) return {};
 		const tail = cross.slice(1).replace(/^\d+/, "");
 		const side = /[SE]$/.exec(tail)?.[0] ?? "";
 		const number = parseInt(cross.slice(1), 10);
 		const crossings = [...row].map(([key, point]) => ({ number: parseInt(key.slice(1), 10), side: /[SE]$/.exec(key)?.[0] ?? "", key, point })).filter((c) => c.side === side);
-		let at = row.get(cross);
 		const below = crossings.filter((c) => c.number < number).sort((a, b) => b.number - a.number)[0];
 		const above = crossings.filter((c) => c.number > number).sort((a, b) => a.number - b.number)[0];
-		if (!at) {
-			// Not a mapped corner: same number with another letter, or between the two closest crossings.
-			at = crossings.find((c) => c.number === number)?.point;
-			if (!at && below && above && above.number - below.number <= 8) {
-				const share = (number - below.number) / (above.number - below.number);
-				at = [below.point[0] + (above.point[0] - below.point[0]) * share, below.point[1] + (above.point[1] - below.point[1]) * share];
-			}
-		}
-		if (!at || !meters || !above) return at;
-		const block = metersBetween(at, above.point);
+		const at = row.get(cross) ?? crossings.find((c) => c.number === number)?.point; // or the same number with another letter
+		if (at || !below || !above || metersBetween(below.point, above.point) > MAX_GAP_M) return { at, above: above?.point };
+		const share = (number - below.number) / (above.number - below.number);
+		const between: LonLat = [below.point[0] + (above.point[0] - below.point[0]) * share, below.point[1] + (above.point[1] - below.point[1]) * share];
+		return { [above.number - below.number <= 8 ? "at" : "wide"]: between, above: above.point };
+	}
+
+	/**
+	 * Corner of two streets, moved `meters` along the first one towards higher numbers. The map lacks some:
+	 * avenues that cross on a bridge, or Caracas while the metro is built. Then either street can place it.
+	 */
+	private corner(street: string, cross: string, meters: number): LonLat | undefined {
+		const [along, across] = [this.crossing(street, cross), this.crossing(cross, street)];
+		const at = along.at ?? across.at ?? along.wide ?? across.wide;
+		if (!at || !meters || !along.above) return at;
+		const block = metersBetween(at, along.above);
 		const share = block > 5 ? Math.min(1, meters / block) : 0;
-		return [at[0] + (above.point[0] - at[0]) * share, at[1] + (above.point[1] - at[1]) * share];
+		return [at[0] + (along.above[0] - at[0]) * share, at[1] + (along.above[1] - at[1]) * share];
 	}
 }

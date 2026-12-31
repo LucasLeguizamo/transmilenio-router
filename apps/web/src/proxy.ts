@@ -4,6 +4,11 @@ const TILES = "https://tiles.openfreemap.org";
 const dev = process.env.NODE_ENV === "development";
 
 export function proxy(request: NextRequest) {
+	try {
+		decodeURIComponent(request.nextUrl.pathname);
+	} catch {
+		return new NextResponse("Dirección no válida.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+	}
 	const nonce = btoa(crypto.randomUUID());
 	const csp = [
 		"default-src 'self'",
@@ -26,4 +31,4 @@ export function proxy(request: NextRequest) {
 	return response;
 }
 
-export const config = { matcher: ["/((?!api/|_next/|agentes/vista|.*\\..*|opengraph-image).*)"] };
+export const config = { matcher: ["/((?!api/|_next/|agentes/vista|.*\\.(?:ico|png|jpe?g|svg|webp|webmanifest|txt|xml|woff2|js|css|map)$|opengraph-image).*)"] };

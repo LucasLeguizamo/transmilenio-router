@@ -38,6 +38,11 @@ const KIND_WORDS: [words: string, matches: string[]][] = [
 	["estadio", ["sports"]], ["plaza de mercado", ["market"]], ["aeropuerto", ["airport"]], ["terminal", ["terminal"]],
 ];
 const FILLER = new Set(["de", "del", "la", "las", "el", "los", "y", "en", "al", "a"]);
+/** What people call some places, and the name the map has for them. Zona Rosa and Zona T surround the Andino mall. */
+const NICKNAMES: Record<string, string> = {
+	"el dorado": "aeropuerto el dorado", "zona rosa": "centro comercial andino", "zona t": "centro comercial andino",
+	"la nacho": "universidad nacional", "la nacional": "universidad nacional", "la javeriana": "universidad javeriana", "la distrital": "universidad distrital",
+};
 /** Between equal names, the better known kind of place first. */
 const WEIGHT: Partial<Record<string, number>> = { station: 0, airport: 0.02, mall: 0.04, university: 0.05, hospital: 0.06, landmark: 0.07, neighborhood: 0.08, area: 0.09, locality: 0.1, terminal: 0.1, park: 0.12, stop: 0.2 };
 
@@ -57,6 +62,14 @@ function splitKind(name: string): { core: string; kinds?: string[] } {
 	for (const [word, kinds] of KIND_WORDS) if (name.startsWith(`${word} `)) return { core: name.slice(word.length + 1).replace(/^(de |del |la |el |los |las )+/, ""), kinds };
 	return { core: name };
 }
+
+function nameOf(name: string): Entry["names"][number] {
+	const full = canon(name);
+	return { full, core: splitKind(full).core, tokens: full.split(" ").filter((t) => !FILLER.has(t)) };
+}
+
+/** Letters that sound the same in Colombian Spanish. A typo rarely changes how a word starts. */
+const sound = (word: string) => word.replace(/^h/, "").charAt(0).replace("v", "b").replace(/[cz]/, "s");
 
 /** Edit distance with adjacent swaps, or Infinity past `max`. */
 export function editDistance(a: string, b: string, max: number): number {
@@ -102,11 +115,15 @@ export class Places {
 			const place: Place = { id: `poi:${id}`, name, detail: [LABEL[category], detail].filter(Boolean).join(" · "), kind, lat, lon };
 			this.add(place, category, [name, ...(aliases ?? [])]);
 		}
+		for (const [nickname, name] of Object.entries(NICKNAMES)) {
+			const known = this.matches(name)[0];
+			if (known && known.score < 0.5) known.entry.names.push(nameOf(nickname));
+		}
 	}
 
 	private add(place: Place, category: string, names: string[]) {
 		this.byId.set(place.id, place);
-		this.entries.push({ place, category, names: names.map((n) => { const full = canon(n); return { full, core: splitKind(full).core, tokens: full.split(" ").filter((t) => !FILLER.has(t)) }; }) });
+		this.entries.push({ place, category, names: names.map(nameOf) });
 	}
 
 	private addStops() {
@@ -176,7 +193,9 @@ export class Places {
 			if (!place) throw new TripError("place_not_found", `No encontré la dirección "${text}" en Bogotá. Revisa los números o prueba con un barrio o una estación cercana.`);
 			return { place, alternatives };
 		}
-		const matches = this.distinct(this.matches(text));
+		// A lone letter is a word being typed when searching, but here it is a name: "Zona T".
+		const letters = canon(text).split(" ").filter((t) => t.length === 1 && !FILLER.has(t));
+		const matches = this.distinct(this.matches(text).filter((m) => letters.every((l) => m.entry.names.some((n) => n.tokens.includes(l)))));
 		const [best] = matches;
 		if (!best) throw new TripError("place_not_found", `No encontré "${text}". Prueba con un barrio, una estación, un centro comercial o una dirección como "Calle 76 con Carrera 20".`);
 		// The exact name of a station leaves little doubt; anything else shows close readings.
@@ -243,7 +262,7 @@ export class Places {
 					let errors = 0;
 					for (const t of coreTokens) {
 						const max = t.length < 4 ? 0 : t.length < 8 ? 1 : 2;
-						errors += Math.min(...name.tokens.map((n) => (n.startsWith(t) ? 0 : editDistance(t, n, max))));
+						errors += Math.min(...name.tokens.map((n) => (n.startsWith(t) ? 0 : sound(n) === sound(t) ? editDistance(t, n, max) : Infinity)));
 						if (errors === Infinity) break;
 					}
 					const joined = editDistance(squash(core), squash(name.core), core.length < 8 ? 1 : 2);

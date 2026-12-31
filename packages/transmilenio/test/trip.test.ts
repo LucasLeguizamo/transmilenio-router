@@ -131,3 +131,27 @@ test("an empty live feed is live data with no buses", async () => {
 	assert.equal(plan.realtime.status, "live");
 	assert.ok(plan.options.every((o) => rides(o).every((r) => r.live?.length === 0)));
 });
+
+test("no trip at all is an answer, not a crash", async () => {
+	const plan = await tm.planTrip({ origin: "Usme Centro", destination: "Unicentro", maxTransfers: 0, date: WEEKDAY, time: "10:00" });
+	assert.deepEqual(plan.options, []);
+	assert.ok(plan.notices.some((n) => /No encontré buses/.test(n)), plan.notices.join());
+	await assert.rejects(tm.planTrip({ origin: "Portal Norte", destination: "Portal Norte" }), { code: "invalid_input" });
+});
+
+test("at night it says when to leave, not to wait hours at a stop, and the first departure is the first", async () => {
+	for (const [destination, time] of [["Unicentro", "00:30"], ["Portal Usme", "23:10"]]) {
+		const plan = await tm.planTrip({ origin: "Portal Norte", destination, date: WEEKDAY, time });
+		check(plan);
+		assert.ok(plan.options[0].waitMin < 45, `${plan.options[0].waitMin} min waiting`);
+		assert.equal(/primero sale .*a las (\d\d:\d\d)/.exec(plan.notices.join("\n"))?.[1], plan.options.map((o) => o.departs).sort()[0]);
+	}
+});
+
+test("a holiday the feed does not list yet uses the last holiday's timetable and says so", async () => {
+	const trip = { origin: "Portal Norte", destination: "Portal Usme", time: "05:00" };
+	const [reyes, listed] = [await tm.planTrip({ ...trip, date: "2027-01-11" }), await tm.planTrip({ ...trip, date: HOLIDAY })];
+	assert.deepEqual(reyes.options.map((o) => o.id), listed.options.map((o) => o.id));
+	assert.ok(reyes.notices.some((n) => /festivo/.test(n)));
+	assert.ok(!listed.notices.some((n) => /festivo/.test(n)));
+});

@@ -28,9 +28,9 @@ A pattern is a sequence of stops. Trips of one pattern share average running tim
 
 ## Routing
 
-RAPTOR over the timetable: each round allows one more bus. A rider can walk 1,200 m to a station and 500 m to a street stop, or 2,000 m when nothing is closer. The plan runs over all services and again over trunk services only. Options are ranked by time plus a cost for each transfer and each minute on foot, and options that lose on every count are dropped.
+RAPTOR over the timetable: each round allows one more bus. A rider can walk 1,200 m to a station and 500 m to a street stop, or 2,000 m when nothing is closer. The plan runs over all services and again over trunk services only. Options are ranked by time plus a cost for each transfer and each minute on foot, and options that lose on every count are dropped. A wait of more than 20 minutes between buses costs extra, and the plan looks for a later departure that arrives at the same time.
 
-Holidays use the Sunday service of the feed. Before 4:00 the night trips of the day before still count. When service has ended, the plan offers the first trip of a later day and says so.
+Holidays use the Sunday service of the feed. The feed lists them only some months ahead: for a later Colombian holiday the plan uses the service of the last listed one and says so. Before 4:00 the night trips of the day before still count. When service has ended, the plan offers the first trip of a later day and says so.
 
 Trips the operator cancelled in the live feed are skipped. There were about 3,600 on 30 December 2026.
 
@@ -50,7 +50,7 @@ The official feeds are cached for 15 seconds (positions) and 60 seconds (cancell
 
 Names are compared without accents, with abbreviations expanded ("cc", "br", "cra") and one or two typos allowed. A word such as "centro comercial" or "barrio" favors that kind of place. Any other close reading is returned as an alternative.
 
-An address resolves to its corner: "Cra 7 # 72-41" is Carrera 7 with Calle 72. The house number is not used.
+An address resolves to its corner: "Cra 7 # 72-41" is Carrera 7 with Calle 72, plus 41 m along the block. OpenStreetMap lacks some corners, such as bridges between avenues and Avenida Caracas while the metro is built: those are placed between the nearest known crossings. "Sur" is offered as another reading, never as the only one.
 
 ## Limits
 

@@ -6,7 +6,7 @@ import { Network, type Route, walkSeconds } from "./network.ts";
 import { Places } from "./places.ts";
 import type { FeedVehicle } from "./protobuf.ts";
 import { Realtime, track } from "./realtime.ts";
-import { type Access, type Day, type Journey, congestion, departuresOf, rank, search } from "./router.ts";
+import { type Access, type Day, type Journey, LONG_WAIT_S, congestion, departuresOf, rank, search, waiting } from "./router.ts";
 import { bogota, clock, epochOf, isoBogota, parseDate, parseTime, serviceDay, shiftDate } from "./time.ts";
 
 export type * from "./contract.ts";
@@ -69,7 +69,21 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 		const filters = trunkOnly ? [(p: number) => isTrunk[p]] : [undefined, (p: number) => isTrunk[p]];
 		const pool = radii.flatMap((radius) => {
 			const [access, egress] = [reach(origin, radius), reach(destination, radius)];
-			return filters.flatMap((allow) => search(net, { access, egress, from, day, maxBuses, allow }));
+			return filters.flatMap((allow) => {
+				const run = (at: number) => search(net, { access, egress, from: at, day, maxBuses, allow });
+				const found = run(from);
+				// The earliest arrival may leave at midnight to wait for the bus of 3 a. m. Look for the latest departure that arrives with it.
+				const last = found.at(-1);
+				if (!last || waiting(last) <= LONG_WAIT_S) return found;
+				let [low, high] = [last.departs, last.arrives];
+				let better: Journey[] = [];
+				while (high - low > 120) {
+					const middle = (low + high) / 2;
+					const later = run(middle).filter((j) => j.arrives <= last.arrives + 60);
+					if (later.length) { better = later; low = middle; } else high = middle;
+				}
+				return [...found, ...better];
+			});
 		});
 		const direct = metersBetween([origin.lon, origin.lat], [destination.lon, destination.lat]);
 		const seconds = walkSeconds(direct);
@@ -124,12 +138,13 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 	/** The first option is the recommended one. The others say what they win at. */
 	function label(list: Journey[], built: TripOption[]) {
 		const [best] = list;
+		if (!best) return;
 		const winner = (value: (j: Journey) => number, margin: number) => {
 			const least = Math.min(...list.map(value));
 			return least < value(best) - margin ? list.findIndex((j) => value(j) === least) : -1;
 		};
 		const set = (i: number, name: TripOption["label"]) => { if (i > 0 && built[i].label === "alternative") built[i].label = name; };
-		if (built[0]) Object.assign(built[0], { label: "recommended", recommended: true });
+		Object.assign(built[0], { label: "recommended", recommended: true });
 		set(winner((j) => j.buses, 0), "fewest_transfers");
 		set(winner((j) => j.arrives, 60), "fastest");
 		set(winner((j) => j.walkSeconds, 120), "least_walking");
@@ -221,6 +236,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			if ((start && day < start) || (end && day > end)) throw new TripError("out_of_range", `No hay horarios publicados para el ${date}.`);
 			const maxBuses = Math.min(Math.max(1, Math.floor(req.maxTransfers ?? MAX_BUSES - 1) + 1), MAX_BUSES);
 			const [origin, destination] = [places.resolve(req.origin), places.resolve(req.destination)];
+			if (metersBetween([origin.place.lon, origin.place.lat], [destination.place.lon, destination.place.lat]) < 20) throw new TripError("invalid_input", `El origen y el destino son el mismo lugar: ${origin.place.name}.`);
 			const isSoon = Math.abs(epochOf(date, from) - nowS()) <= LIVE_WINDOW_S;
 			const live = isSoon && req.live !== false;
 			const cancelled = live ? await realtime.cancelled(net, date) : undefined;
@@ -241,12 +257,16 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			}
 			const options = list.map((j) => toOption(j, origin.place, destination.place));
 			label(list, options);
+			const first = clock(Math.min(...list.map((j) => j.departs)));
+			if (options[0] && waiting(list[0]) >= 45 * 60) notices.push(`La opción recomendada tiene ${Math.round(waiting(list[0]) / 60)} minutos de espera entre buses.`);
+			const planned = serviceDay(net.services, later ?? date);
+			if (planned.estimated) notices.push(`El ${later ?? date} es festivo y TransMilenio todavía no publica ese horario. Usé el del último festivo publicado: confírmalo ese día.`);
 			if (later) {
 				for (const o of options) o.date = later;
 				const next = serviceDay(net.services, later);
-				notices.push(`Ya no hay buses para este viaje el ${today.label} después de las ${clock(from)}. El primero sale el ${next.label} ${later} a las ${options[0].departs}.`);
+				notices.push(`Ya no hay buses para este viaje el ${today.label} después de las ${clock(from)}. El primero sale el ${next.label} ${later} a las ${first}.`);
 			} else if (!list.length) notices.push("No encontré buses que hagan este viaje. Prueba con más transbordos, otra hora o un lugar cercano.");
-			else if (Math.min(...list.map((j) => j.departs)) - from >= LATE_START_S) notices.push(`A las ${clock(from)} todavía no hay servicio para este viaje. El primero sale a las ${options[0].departs}.`);
+			else if (Math.min(...list.map((j) => j.departs)) - from >= LATE_START_S) notices.push(`A las ${clock(from)} todavía no hay servicio para este viaje. El primero sale a las ${first}.`);
 
 			let fresh: Freshness = { status: "unavailable" };
 			if (live && !later) {
@@ -275,7 +295,8 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			const [{ vehicles, realtime: official }, cancelled] = await Promise.all([realtime.vehicles(), realtime.cancelled(net, date)]);
 			let fresh = official;
 			const out: Arrival[] = [];
-			const running = new Set<string>();
+			const running = new Set<string>(); // route and epoch of departure: a night bus belongs to the day before
+			const key = (routeId: string, day: string, start: number) => `${routeId}:${epochOf(day, start)}`;
 			if (fresh.status === "live") {
 				const positions = new Map<number, number[]>();
 				for (const [pattern, position] of calls) positions.set(pattern, [...(positions.get(pattern) ?? []), position]);
@@ -284,7 +305,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 					if (!v.trip.routeId || !routes.has(v.trip.routeId)) continue;
 					const t = track(net, v, now);
 					if (!t) continue;
-					if (t.start !== undefined) running.add(`${v.trip.routeId}:${t.start}`);
+					if (t.start !== undefined) running.add(key(v.trip.routeId, t.date ?? date, t.start));
 					const position = positions.get(t.pattern)?.find((i) => i >= t.next);
 					const arrival = position === undefined ? undefined : liveArrival(v, t, position, now);
 					if (arrival && Date.parse(arrival.at) / 1000 - now <= ARRIVALS_WINDOW_S) out.push(arrival);
@@ -308,7 +329,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 				if (covered.has(r.id)) continue;
 				const { fixed, headways } = departuresOf(p, day);
 				const add = (start: number, passes: number) => {
-					if (passes < seconds || passes > seconds + ARRIVALS_WINDOW_S || running.has(`${r.id}:${((start % 86_400) + 86_400) % 86_400}`) || running.has(`${r.id}:${start}`)) return;
+					if (passes < seconds || passes > seconds + ARRIVALS_WINDOW_S || running.has(key(r.id, date, start))) return;
 					out.push({ routeId: r.id, route: net.sign(pattern, position), system: r.system, color: r.color, headsign: net.headsign(pattern, position), at: isoBogota(epochOf(date, passes)), min: Math.round((passes - seconds) / 60), basis: "scheduled" });
 				};
 				for (const start of fixed) add(start, start + p.t[position] * congestion(p, start));

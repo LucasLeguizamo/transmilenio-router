@@ -3,7 +3,7 @@ import { metersBetween } from "./geo.ts";
 import type { Network } from "./network.ts";
 import { type Feed, type FeedAlert, type FeedVehicle, decodeFeed } from "./protobuf.ts";
 import { congestion } from "./router.ts";
-import { epochOf, isoBogota } from "./time.ts";
+import { DAY, epochOf, isoBogota, shiftDate } from "./time.ts";
 
 /** A bus this close to a stop is still at it. */
 const AT_STOP_M = 60;
@@ -77,20 +77,21 @@ export class Realtime {
 		return { alerts: feed?.alerts.filter(active) ?? [], realtime: this.freshness(feed, 900) };
 	}
 
-	/** Trips the operator cancelled on a service date: route index -> departure seconds. */
+	/** Trips the operator cancelled: route index -> departure seconds of `date`. Those of the night before are negative. */
 	async cancelled(net: Network, date: string): Promise<Map<number, Set<number>>> {
 		const feed = await this.load("tripupdates");
 		const out = new Map<number, Set<number>>();
 		if (this.freshness(feed).status !== "live") return out;
-		const day = date.replaceAll("-", "");
+		const offset = new Map([[date.replaceAll("-", ""), 0], [shiftDate(date, -1).replaceAll("-", ""), -DAY]]);
 		for (const t of feed!.trips) {
 			const start = startSeconds(t.startTime);
 			const route = t.routeId ? net.routeById(t.routeId) : undefined;
-			if (!t.cancelled || start === undefined || !route?.patterns.length || (t.startDate && t.startDate !== day)) continue;
+			const shift = t.startDate ? offset.get(t.startDate) : 0;
+			if (!t.cancelled || start === undefined || !route?.patterns.length || shift === undefined) continue;
 			const index = net.patterns[route.patterns[0]].r;
 			const set = out.get(index);
-			if (set) set.add(start);
-			else out.set(index, new Set([start]));
+			if (set) set.add(start + shift);
+			else out.set(index, new Set([start + shift]));
 		}
 		return out;
 	}

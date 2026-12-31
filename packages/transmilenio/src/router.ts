@@ -16,7 +16,7 @@ export interface Day {
 	active: string[];
 	/** Services of the day before: their trips past 24:00 still run in the early morning. */
 	previous?: string[];
-	/** Trips the operator cancelled today: route index -> departure seconds. */
+	/** Trips the operator cancelled: route index -> departure seconds of today, negative for the day before. */
 	cancelled?: Map<number, Set<number>>;
 }
 
@@ -58,13 +58,13 @@ export function departuresOf(p: Pattern, day: Day): Departures {
 	const maxFactor = p.f ? Math.max(1, ...p.f) : 1;
 	const cancelled = day.cancelled?.get(p.r);
 	let fixed = day.active.flatMap((s) => p.v[s] ?? []);
-	if (cancelled) fixed = fixed.filter((start) => !cancelled.has(start));
 	const headways = day.active.flatMap((s) => p.fq?.[s] ?? []);
 	const length = p.t[p.t.length - 1] * maxFactor;
 	for (const s of day.previous ?? []) {
 		for (const start of p.v[s] ?? []) if (start + length >= DAY) fixed.push(start - DAY);
 		for (const [a, b, headway] of p.fq?.[s] ?? []) if (b + length > DAY) headways.push([a - DAY, b - DAY, headway]);
 	}
+	if (cancelled) fixed = fixed.filter((start) => !cancelled.has(start));
 	return { fixed: fixed.sort((a, b) => a - b), headways, maxFactor };
 }
 
@@ -207,8 +207,12 @@ function rebuild(net: Network, labels: Map<number, Label>[], last: Ride, round: 
 
 const TRANSFER_COST_S = 300;
 const WALK_COST = 0.6;
-/** Generalized cost: arriving later, changing buses and walking all hurt. */
-export const cost = (j: Journey) => j.arrives + TRANSFER_COST_S * Math.max(0, j.buses - 1) + WALK_COST * j.walkSeconds;
+/** Waits longer than this between buses are worse than leaving later. */
+export const LONG_WAIT_S = 20 * 60;
+/** Time standing at stops after leaving. */
+export const waiting = (j: Journey) => j.arrives - j.departs - j.walkSeconds - j.parts.reduce((sum, p) => sum + (p.type === "ride" ? p.arrives - p.departs : 0), 0);
+/** Generalized cost: arriving later, changing buses, walking and long waits all hurt. */
+export const cost = (j: Journey) => j.arrives + TRANSFER_COST_S * Math.max(0, j.buses - 1) + WALK_COST * j.walkSeconds + Math.max(0, waiting(j) - LONG_WAIT_S);
 
 /** Drops journeys that another one beats, and those too slow to be worth showing. Best first. */
 export function rank(journeys: Journey[], from: number, limit = 4): Journey[] {

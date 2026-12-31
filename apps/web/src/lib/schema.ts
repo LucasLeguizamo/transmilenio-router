@@ -25,7 +25,7 @@ const tripFields = {
 };
 
 export const queries = {
-	trips: z.object({ ...tripFields, live: flag.optional(), maxTransfers: z.coerce.number().int().min(0).max(4).optional(), trunkOnly: flag.optional() }),
+	trips: z.object({ ...tripFields, live: flag.optional(), maxTransfers: z.coerce.number().int().min(0).max(3).optional(), trunkOnly: flag.optional() }),
 	places: z.object({ q: place, limit: limit(10, 6) }),
 	arrivals: z.object({ stop: place, route: code.optional(), limit: limit(30, 10) }),
 	vehicles: z
@@ -38,7 +38,7 @@ export const queries = {
 	alerts: z.object({ route: code.optional(), stop: place.optional(), limit: limit(100, 30) }),
 };
 
-export const tripBody = z.object({ ...tripFields, live: z.boolean().optional(), maxTransfers: z.number().int().min(0).max(4).optional(), trunkOnly: z.boolean().optional() });
+export const tripBody = z.object({ ...tripFields, live: z.boolean().optional(), maxTransfers: z.number().int().min(0).max(3).optional(), trunkOnly: z.boolean().optional() });
 
 /** Query string of the home page. Anything malformed counts as absent: a shared link must never crash. */
 const text = z.string().trim().max(120).catch("").default("");

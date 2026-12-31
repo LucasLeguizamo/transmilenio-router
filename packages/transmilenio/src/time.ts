@@ -39,8 +39,27 @@ export interface ServiceDay {
 	date: string;
 	active: string[];
 	holiday: boolean;
+	/** A holiday the feed does not list yet: planned with the service of the last one it lists. */
+	estimated?: true;
 	/** "lunes", or "festivo" on a holiday. */
 	label: string;
+}
+
+/** Public holidays of Colombia, as MMDD. Law 51 of 1983 moves most of them to the next Monday. */
+function holidays(year: number): Set<string> {
+	const date = (month: number, day: number) => new Date(Date.UTC(year, month - 1, day));
+	const plus = (d: Date, days: number) => new Date(d.getTime() + days * DAY * 1000);
+	const monday = (d: Date) => plus(d, (8 - d.getUTCDay()) % 7);
+	// Easter Sunday, by the anonymous Gregorian algorithm.
+	const [a, b, c] = [year % 19, Math.floor(year / 100), year % 100];
+	const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+	const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+	const m = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+	const easter = date(Math.floor(m / 31), (m % 31) + 1);
+	return new Set([
+		...[date(1, 1), date(5, 1), date(7, 20), date(8, 7), date(12, 8), date(12, 25), plus(easter, -3), plus(easter, -2)],
+		...[date(1, 6), date(3, 19), date(6, 29), date(8, 15), date(10, 12), date(11, 1), date(11, 11), plus(easter, 39), plus(easter, 60), plus(easter, 68)].map(monday),
+	].map((d) => d.toISOString().slice(5, 10).replace("-", "")));
 }
 
 /** Services running on a date. Holidays come as exceptions that add the Sunday service. */
@@ -48,6 +67,9 @@ export function serviceDay(services: Record<string, Service>, date: string): Ser
 	const day = date.replaceAll("-", "");
 	const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
 	let holiday = false;
+	const listed = Object.values(services).flatMap((s) => s.added).sort().at(-1);
+	if (listed && day > listed && holidays(+day.slice(0, 4)).has(day.slice(4)))
+		return { date, active: Object.keys(services).filter((id) => services[id].added.includes(listed)), holiday: true, estimated: true, label: "festivo" };
 	const active: string[] = [];
 	for (const [id, s] of Object.entries(services)) {
 		const added = s.added.includes(day);

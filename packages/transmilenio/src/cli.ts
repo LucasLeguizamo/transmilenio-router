@@ -147,7 +147,7 @@ async function main() {
 // `tm ... | head` closes the pipe early: that is not an error.
 process.stdout.on("error", (error: NodeJS.ErrnoException) => process.exit(error.code === "EPIPE" ? 0 : 1));
 main().catch((error: unknown) => {
-	const usage = error instanceof UsageError;
+	const usage = error instanceof UsageError || (error instanceof Error && "code" in error && error.code === "invalid_input");
 	const known = usage || (error instanceof Error && error.name === "TripError");
 	console.error(known ? clean((error as Error).message) : "Algo falló de nuestro lado. Intenta de nuevo en un momento.");
 	if (!known && process.env.DEBUG) console.error(error);

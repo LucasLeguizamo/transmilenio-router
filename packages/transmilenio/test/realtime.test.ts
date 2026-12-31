@@ -145,3 +145,21 @@ test("a rejected Croma key is not tried again", async () => {
 	assert.equal(await croma.arrivals("2"), undefined);
 	assert.equal(calls, 1);
 });
+
+test("after midnight a night bus belongs to the day before: cancelled it disappears, live it shows once", async () => {
+	const now = at("2027-01-06", "00:01");
+	const route = net.routeById("13279")!; // S43, its last trip leaves at 24:00
+	const pattern = net.patterns[route.patterns.find((p) => Object.values(net.patterns[p].v).some((list) => list.includes(86_400)))!];
+	const [first, second, third] = pattern.s.map((s) => net.stops[s]);
+	const trip = [[2, "24:00:00"], [3, "20270105"], [5, route.id]] as [number, string][];
+	const cancelled = encode([[1, [[1, "2.0"], [3, now / 1000]]], [2, [[1, "x"], [3, [[1, [...trip, [4, 3]]]]]]]]);
+	const bus = positions(now / 1000, [{ id: "BUS1", routeId: route.id, stopId: first.id, lat: (first.lat + second.lat) / 2, lon: (first.lon + second.lon) / 2, at: now / 1000 - 5, sequence: 1, startTime: "24:00:00", startDate: "20270105" }]);
+	const ask = async (files: Record<string, Uint8Array>) =>
+		(await createTransmilenio({ now: () => now, fetch: feeds({ "positions.pb": empty(now / 1000), "tripupdates.pb": empty(now / 1000), "alerts.pb": empty(now / 1000), ...files }).fetch }).arrivals(`stop:${third.id}`, { route: route.code, limit: 50 })).arrivals.map((a) => a.basis);
+	const planned = await ask({});
+	assert.ok(planned.length >= 1);
+	assert.equal((await ask({ "tripupdates.pb": cancelled })).length, planned.length - 1);
+	const live = await ask({ "positions.pb": bus });
+	assert.equal(live.length, planned.length);
+	assert.equal(live.filter((basis) => basis === "live").length, 1);
+});

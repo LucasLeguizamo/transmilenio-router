@@ -17,7 +17,7 @@ A place is a neighborhood, station, stop, stop code (`002A00`), landmark, addres
 
 - `--json` prints the objects of [`contract.ts`](../packages/transmilenio/src/contract.ts). With `--watch` it prints one JSON document per line.
 - Answers go to stdout, problems to stderr.
-- Exit codes: `0` answered; `1` not found, or the live data could not be read; `2` wrong command line.
+- Exit codes: `0` answered; `1` not found, or the live data could not be read; `2` wrong command line or value, such as an impossible date.
 - Colors turn off in a pipe or with `NO_COLOR`. `FORCE_COLOR=3` turns on 24-bit color in a pipe.
 - `DEBUG=1` prints the stack of an unexpected error.
 
