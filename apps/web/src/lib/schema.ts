@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ROUTES, SOURCES } from "./map";
 
 const place = z.string().trim().min(2).max(120);
 const code = z.string().trim().min(1).max(40);
@@ -32,10 +33,16 @@ export const queries = {
 		.object({
 			routes: z.string().max(200).transform((v) => [...new Set(v.split(",").map((r) => r.trim()).filter(Boolean))]).pipe(z.array(code).min(1).max(6)).optional(),
 			bbox: bbox.optional(),
-			limit: limit(300, 150),
+			limit: limit(2000, 150),
 		})
 		.refine((v) => v.routes || v.bbox, "Send routes or bbox"),
 	alerts: z.object({ route: code.optional(), stop: place.optional(), limit: limit(100, 30) }),
+	map: z
+		.object({
+			layer: z.enum(SOURCES).optional(),
+			routes: z.string().max(200).transform((v) => [...new Set(v.split(",").map((r) => r.trim()).filter(Boolean))]).pipe(z.array(code).min(1).max(MAX_ROUTES)).optional(),
+		})
+		.refine((v) => !v.layer !== !v.routes, "Send layer or routes"),
 };
 
 export const tripBody = z.object({ ...tripFields, live: z.boolean().optional(), maxTransfers: z.number().int().min(0).max(3).optional(), trunkOnly: z.boolean().optional() });
@@ -63,6 +70,7 @@ const describe: Record<keyof typeof queries, string> = {
 	arrivals: "Next buses at a stop. basis tells live from scheduled.",
 	vehicles: "Buses on the street now, by route or by area.",
 	alerts: "Service alerts in force.",
+	map: "GeoJSON of a layer of the network, or of up to 10 routes with their stops.",
 };
 
 export function openApi(origin: string) {

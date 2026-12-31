@@ -63,6 +63,11 @@ export default async function RoutePage({ params }: PageProps<"/ruta/[code]">) {
 						</span>
 					</h1>
 					<p>{SYSTEM[r.system]}</p>
+					<p>
+						<Link href={`/mapa?rutas=${encodeURIComponent(r.route.toLowerCase())}`} prefetch={false}>
+							Compararla en el mapa
+						</Link>
+					</p>
 				</header>
 			}
 			foot={<Footer />}

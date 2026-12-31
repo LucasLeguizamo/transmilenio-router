@@ -22,9 +22,10 @@ export default async function Routes() {
 	return (
 		<>
 			<header className="sign agents-top">
-				<Link className="back" href="/">
-					Buscar un viaje
-				</Link>
+				<nav className="trail" aria-label="Dónde estás">
+					<Link href="/">Buscar un viaje</Link>
+					<Link href="/mapa">Mapa</Link>
+				</nav>
 				<h1>Todas las rutas</h1>
 				<p>Abre una ruta para ver sus paradas y dónde van los buses ahora.</p>
 			</header>

@@ -24,6 +24,15 @@ The visual language is [Geist](https://vercel.com/geist), Vercel's design system
 - Colors are Geist tokens in `globals.css`: steps 100 to 300 for fills, 400 to 600 for borders, 900 and 1000 for text. Do not add other colors.
 - Text for riders: short, tuteo, Colombian Spanish, no jargon.
 
+## Map of the network
+
+`/mapa` has a switch for each layer. The address always says what is on, so it can be shared: `capas` for the layers, `rutas` for up to 10 routes and `localidad` for one district.
+
+- Each layer downloads when its switch is turned on. The routes of SITP are 500 KB compressed, so they start off.
+- Stations are split by type and district, which are in the data. They are not split by trunk line: the codes of the stops do not say it reliably.
+- Buses show only for the routes that are on, and only while the feed is live.
+- A Google Maps link takes 9 points between the ends of a route. Google draws the streets in between, so the page says that it is approximate.
+
 ## Privacy
 
 "Usar mi ubicación" reads the position only on tap. That trip is planned with a `POST`, so the position never reaches the URL, the history, an access log or a shared link.

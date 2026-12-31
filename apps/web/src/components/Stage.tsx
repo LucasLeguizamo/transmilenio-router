@@ -12,10 +12,13 @@ interface Props {
 	to?: Pick<Place, "name" | "lat" | "lon">;
 	vehicles: Vehicle[];
 	children: ReactNode;
+	/** Another map in place of the one of a trip. */
+	map?: ReactNode;
+	mapLabel?: string;
 }
 
 /** Map plus panel. On a phone the panel is a sheet over the map: drag its handle, or just scroll. */
-export function Stage({ children, ...map }: Props) {
+export function Stage({ children, map, mapLabel = "Mapa del viaje", ...trip }: Props) {
 	const [ready, setReady] = useState(false);
 	const [low, setLow] = useState(false);
 	const [drag, setDrag] = useState<number | null>(null);
@@ -32,7 +35,7 @@ export function Stage({ children, ...map }: Props) {
 
 	return (
 		<div className="stage">
-			<main ref={sheet} className={`panel${low ? " panel-low" : ""}`} style={drag === null ? undefined : { marginTop: drag, transition: "none" }}>
+			<main ref={sheet} className={`panel${map ? " panel-map" : ""}${low ? " panel-low" : ""}`} style={drag === null ? undefined : { marginTop: drag, transition: "none" }}>
 				<button
 					type="button"
 					className="handle"
@@ -71,10 +74,10 @@ export function Stage({ children, ...map }: Props) {
 				{children}
 			</main>
 			{/* After the panel, so the keyboard reaches the form first. */}
-			<div className="map" role="region" aria-label="Mapa del viaje">
+			<div className="map" role="region" aria-label={mapLabel}>
 				{ready && (
 					<Suspense fallback={null}>
-						<TripMap {...map} />
+						{map ?? <TripMap {...trip} />}
 					</Suspense>
 				)}
 			</div>

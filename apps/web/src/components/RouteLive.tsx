@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Freshness, LonLat, StopRef, Vehicle } from "transmilenio";
-import { stopHref } from "@/lib/format";
+import { googleMapsRoute, stopHref } from "@/lib/format";
 import { Stage } from "./Stage";
 import { DataTime } from "./signs";
 import { usePoll } from "./useLive";
@@ -50,6 +50,14 @@ export function RouteLive({ routeIds, color, directions, head, foot, ...initial 
 							<h2>Hacia {d.headsign}</h2>
 							<span className="muted">{d.stops.length} paradas</span>
 						</summary>
+						{!d.stops[0]?.id.startsWith("cable_") && (
+							<p>
+								<a href={googleMapsRoute(d.stops)} target="_blank" rel="noreferrer">
+									Ver en Google Maps
+								</a>{" "}
+								<small className="muted">recorrido aproximado</small>
+							</p>
+						)}
 						<ol className="route-stops">
 							{d.stops.map((s, k) => (
 								<li key={`${s.id}-${k}`}>
