@@ -48,3 +48,7 @@ apps/web/data/croma-cache/
 # Vercel
 .vercel/
 tsconfig.tsbuildinfo
+
+# Local agent notes and task briefs
+.claude/local/
+.claude/settings.local.json
