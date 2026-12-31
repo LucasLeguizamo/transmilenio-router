@@ -1,0 +1,10 @@
+{
+	"name": "transmilenio",
+	"version": "0.1.0",
+	"description": "Planeador de viajes de TransMilenio y SITP (Bogotá) en tiempo real: librería, CLI y servidor MCP",
+	"type": "module",
+	"license": "MIT",
+	"repository": { "type": "git", "url": "git+https://github.com/LucasLeguizamo/transmilenio-router.git", "directory": "packages/transmilenio" },
+	"engines": { "node": ">=22" },
+	"exports": { ".": "./src/index.ts" }
+}

@@ -34,16 +34,16 @@ pnpm-debug.log*
 coverage/
 
 # Verification scratch (committed screenshots live in docs/assets/)
-artifacts/*
-!artifacts/.gitkeep
+apps/web/artifacts/*
+!apps/web/artifacts/.gitkeep
 
 # Local Croma network snapshot (generate with pnpm network:sync; do not commit)
 # Croma ToS §4: do not redistribute the Services without written permission.
-data/network/*.json
-!data/network/README.md
+apps/web/data/network/*.json
+!apps/web/data/network/README.md
 
 # Croma HTTP response cache + call ledger (credit-saving; do not commit)
-data/croma-cache/
+apps/web/data/croma-cache/
 
 # Vercel
 .vercel/
