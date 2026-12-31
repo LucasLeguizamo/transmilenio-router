@@ -2,12 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
 	// The core reads its data files at run time: ship them with the server.
-	outputFileTracingIncludes: { "/*": ["../../packages/transmilenio/data/*.json"] },
+	outputFileTracingIncludes: { "/*": ["../../packages/transmilenio/data/*.json", "../../packages/transmilenio/dist/ui/*", "../../packages/transmilenio/package.json"] },
 	agentRules: false,
 	poweredByHeader: false,
 	headers: async () => [
 		{
-			source: "/:path*",
+			// The framed example of the MCP view sends its own, looser framing headers.
+			source: "/((?!agentes/vista).*)",
 			headers: [
 				{ key: "X-Content-Type-Options", value: "nosniff" },
 				{ key: "X-Frame-Options", value: "DENY" },

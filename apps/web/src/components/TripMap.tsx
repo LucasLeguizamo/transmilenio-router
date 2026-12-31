@@ -134,6 +134,8 @@ export default function TripMap({ lines, from, to, vehicles }: Props) {
 			.map(({ kind, at }) => new Marker({ element: pin(kind, at.name), anchor: "bottom", offset: [0, -4] }).setLngLat([at.lon, at.lat]).addTo(map));
 
 		const points = lines.flatMap((l) => l.geometry);
+		// A station page has a place and no line.
+		if (!points.length) for (const p of [from, to]) if (p) points.push([p.lon, p.lat]);
 		if (points.length) {
 			const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0], points[0]));
 			const wide = innerWidth >= 800;

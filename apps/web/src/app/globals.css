@@ -931,6 +931,7 @@ details[open] > summary > .icon:last-child {
 
 /* On the map */
 .pin {
+	z-index: 2;
 	max-width: 14rem;
 	font-family: var(--sans), sans-serif;
 	padding: 0.2rem 0.5rem 0.1rem;
@@ -1221,4 +1222,27 @@ details[open] > summary > .icon:last-child {
 }
 .results:focus {
 	outline: none;
+}
+.asked {
+	margin: 0.75rem 0;
+	padding: 0.625rem 0.875rem 0.5rem;
+	border-radius: 14px 14px 4px 14px;
+	background: var(--sunk);
+	justify-self: end;
+	width: fit-content;
+	margin-left: auto;
+}
+.demo {
+	display: block;
+	width: 100%;
+	height: 38rem;
+	border: 1px solid var(--rule);
+	border-radius: 8px;
+}
+@media (max-width: 799px) {
+	/* Three live times fit on one row of a 360 px phone. */
+	.led {
+		gap: 0 0.9rem;
+		font-size: 1.375rem;
+	}
 }

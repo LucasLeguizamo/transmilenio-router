@@ -467,7 +467,7 @@ const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
 const live = () => ({ status: "live" as const, at: at(0), source: "transmilenio" as const });
 
 function next(leg: RideLeg): Arrival[] {
-	const base = { routeId: leg.routeId, route: leg.route, headsign: leg.headsign };
+	const base = { routeId: leg.routeId, route: leg.route, system: leg.system, color: leg.color, headsign: leg.headsign };
 	return [
 		{ ...base, at: at(3), min: 3, basis: "live", delayMin: 1, vehicleId: `${leg.routeId}-a` },
 		{ ...base, at: at(11), min: 11, basis: "live", vehicleId: `${leg.routeId}-b` },

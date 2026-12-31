@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Copy } from "@/components/Copy";
+import { McpDemo } from "@/components/McpDemo";
 import { Footer } from "@/components/Planner";
 import { siteUrl } from "@/lib/site";
 
@@ -59,9 +60,15 @@ export default async function Agents() {
 					</ul>
 				</section>
 				<section>
+					<h2>Así responde</h2>
+					<p>No es una imagen: es la vista que recibe tu asistente, con los buses de ahora.</p>
+					<p className="asked">Estoy en San Felipe, ¿cómo llego al centro comercial Santa Fe?</p>
+					<McpDemo />
+				</section>
+				<section>
 					<h2>En la terminal</h2>
 					<p>Necesitas Node.js 22 o más nuevo.</p>
-					<Copy text='npx transmilenio "San Felipe" "Centro Comercial Santa Fe"' what="el comando" />
+					<Copy text='npx transmilenio ruta "San Felipe" "Centro Comercial Santa Fe"' what="el comando" />
 				</section>
 				<section>
 					<h2>API JSON</h2>

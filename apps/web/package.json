@@ -21,6 +21,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@modelcontextprotocol/server": "^2.6.0",
 		"maplibre-gl": "^6.23.1",
 		"next": "^16.5.3",
 		"react": "^19.3.1",

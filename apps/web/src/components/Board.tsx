@@ -9,7 +9,7 @@ import { usePoll } from "./useLive";
 type Data = { arrivals: Arrival[]; realtime: Freshness };
 
 /** Every next bus at one stop, refreshed while the tab is visible. */
-export function Board({ stopId, initial, colors }: { stopId: string; initial: Data; colors: Record<string, string> }) {
+export function Board({ stopId, initial }: { stopId: string; initial: Data }) {
 	const polled = usePoll<Data>(
 		stopId,
 		async (signal) => {
@@ -28,7 +28,7 @@ export function Board({ stopId, initial, colors }: { stopId: string; initial: Da
 				{arrivals.map((a) => (
 					<li key={`${a.routeId}-${a.vehicleId ?? a.at}`}>
 						<Link href={`/ruta/${encodeURIComponent(a.routeId)}`} prefetch={false}>
-							<Plate code={a.route} color={colors[a.routeId] ?? ""} />
+							<Plate code={a.route} color={a.color} />
 							<span>{a.headsign}</span>
 						</Link>
 						{a.basis === "live" ? (

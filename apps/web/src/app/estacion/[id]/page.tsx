@@ -10,13 +10,11 @@ import { stopHref, stopPlace } from "@/lib/format";
 import { publicError } from "@/lib/http";
 
 const load = cache(async (param: string) => {
-	const id = decodeURIComponent(param).slice(0, 40);
+	const id = decodeURIComponent(param).replace(/^stop:/, "").slice(0, 40);
 	try {
 		const data = await tm.arrivals(stopPlace({ id }), { limit: 20 });
 		const { alerts } = await tm.alerts({ stop: stopPlace(data.stop) }).catch(() => ({ alerts: [] }));
-		const ids = [...new Set(data.arrivals.map((a) => a.routeId))];
-		const routes = await Promise.all(ids.map((id) => tm.route(id).catch(() => null)));
-		return { ...data, alerts: alerts.slice(0, 5), colors: Object.fromEntries(routes.flatMap((r) => (r ? [[r.routeId, r.color]] : []))) };
+		return { ...data, alerts: alerts.slice(0, 5) };
 	} catch (e) {
 		if (publicError(e).code === "unavailable") throw e;
 		notFound();
@@ -31,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/estacion/[id]">):
 }
 
 export default async function StopPage({ params }: PageProps<"/estacion/[id]">) {
-	const { stop, arrivals, realtime, alerts, colors } = await load((await params).id);
+	const { stop, arrivals, realtime, alerts } = await load((await params).id);
 	return (
 		<Stage lines={[]} to={stop} vehicles={[]}>
 			<header className="sign">
@@ -55,7 +53,7 @@ export default async function StopPage({ params }: PageProps<"/estacion/[id]">) 
 						<p>{a.text}</p>
 					</details>
 				))}
-				<Board stopId={stop.id} initial={{ arrivals, realtime }} colors={colors} />
+				<Board stopId={stop.id} initial={{ arrivals, realtime }} />
 			</div>
 			<Footer />
 		</Stage>
