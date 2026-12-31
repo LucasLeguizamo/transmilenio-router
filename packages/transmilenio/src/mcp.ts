@@ -68,17 +68,17 @@ const ui = (resourceUri: string) => ({ ui: { resourceUri }, "ui/resourceUri": re
 /** The MCP server over any Transmilenio engine. Stateless: safe to build one per request. */
 export function createMcpServer(tm: Transmilenio): McpServer {
 	const server = new McpServer(
-		{ name: "transmilenio", title: "TransMilenio y SITP", version, websiteUrl: "https://github.com/LucasLeguizamo/transmilenio-router" },
+		{ name: "transmilenio", title: "TransMilenio and SITP", version, websiteUrl: "https://github.com/LucasLeguizamo/transmilenio-router" },
 		{
 			instructions:
 				"Public transport in Bogotá: TransMilenio, SITP and TransMiCable, with live buses. For \"how do I get from A to B\" call plan_trip directly with what the user said. " +
 				"When a result has originAlternatives or destinationAlternatives and the user's words do not settle which one it is, ask before giving directions: a wrong place gives a wrong trip. " +
-				"Trip departure and arrival clocks are scheduled; only arrivals with basis: live come from realtime. Reuse the selected place ids when refining a trip, and keep the original date and time unless the user changes them. Answer in the user's language. Unofficial project; data by TransMilenio S.A. and OpenStreetMap contributors.",
+				"Times with basis: live come from the position of the bus; times with basis: scheduled come from the timetable. Say which one you give. Reuse the selected place ids when refining a trip, and keep the original date and time unless the user changes them. Answer in the user's language. Unofficial project; data by TransMilenio S.A. and OpenStreetMap contributors.",
 		},
 	);
 
 	server.registerTool("plan_trip", {
-		title: "Planear un viaje",
+		title: "Plan a trip",
 		description: "Plans a public transport trip in Bogotá between two places: which TransMilenio or SITP buses to take, where to board (car and door), transfers, walking and the next live buses. Use it for any \"how do I get to\" question in Bogotá. Accepts neighborhoods, stations, malls, landmarks, addresses (\"Calle 76 con Carrera 20\"), \"lat,lon\" or a place id.",
 		inputSchema: z.object({
 			origin: query("Where the trip starts, as the user said it, or a place id"),
@@ -100,7 +100,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 	}));
 
 	server.registerTool("search_places", {
-		title: "Buscar lugares",
+		title: "Search places",
 		description: "Finds places in Bogotá by name or address: neighborhoods, stations, stops, malls, hospitals, universities, parks. Use it to settle an ambiguous place; plan_trip already searches on its own.",
 		inputSchema: z.object({ query: query("Name or address, in Spanish"), limit: z.number().int().min(1).max(20).optional().describe("Default 8") }),
 		outputSchema: z.object({ places: z.array(Place) }),
@@ -111,7 +111,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 	}));
 
 	server.registerTool("stop_arrivals", {
-		title: "Próximos buses",
+		title: "Next buses",
 		description: "Next buses at a TransMilenio station or SITP stop in the next 90 minutes. Each one says if it is live or scheduled. Check alternatives if the stop name is ambiguous.",
 		inputSchema: z.object({
 			stop: query("Station or stop name, stop code (\"002A00\") or place id"),
@@ -127,7 +127,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 	}));
 
 	server.registerTool("live_buses", {
-		title: "Buses en vivo",
+		title: "Live buses",
 		description: "Current position of the buses of a route, or of all buses around a point in Bogotá.",
 		inputSchema: z.object({
 			route: z.string().trim().min(1).max(40).optional().describe("Route code, e.g. \"B16\""),
@@ -144,7 +144,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 	}));
 
 	server.registerTool("service_alerts", {
-		title: "Avisos del servicio",
+		title: "Service alerts",
 		description: "Detours and service alerts in force now for TransMilenio and SITP, optionally for one route or stop.",
 		inputSchema: z.object({ route: z.string().trim().min(1).max(40).optional().describe("Route code"), stop: z.string().trim().min(1).max(200).optional().describe("Station or stop") }),
 		outputSchema: z.object({ alerts: z.array(Alert), realtime: Realtime }),
@@ -155,7 +155,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 	}));
 
 	server.registerTool("route_info", {
-		title: "Consultar una ruta",
+		title: "Route information",
 		description: "Lists the representative directions and ordered stops of a TransMilenio or SITP route, including terminal destinations. Use for questions about typical stops and terminals. Variants may serve additional stops; use stop_arrivals for current service at a stop or plan_trip for a journey at a specific time. This is scheduled route information.",
 		inputSchema: z.object({ route: z.string().trim().min(1).max(40).describe("Route code, e.g. B16") }),
 		outputSchema: z.object({ routeId: z.string(), route: z.string(), name: z.string(), system: System, color: z.string(), directions: z.array(z.object({ routeId: z.string(), headsign: z.string(), stops: z.array(Stop) })) }),
@@ -165,9 +165,9 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 		return reply(routeText(result), result);
 	}));
 
-	for (const [name, uri, title, script] of [["trip-view", TRIP_VIEW, "Tu viaje", "trip.js"], ["arrivals-view", ARRIVALS_VIEW, "Próximos buses", "arrivals.js"]] as const) {
+	for (const [name, uri, title, heading, script] of [["trip-view", TRIP_VIEW, "Trip", "Tu viaje", "trip.js"], ["arrivals-view", ARRIVALS_VIEW, "Next buses", "Próximos buses", "arrivals.js"]] as const) {
 		const meta = { ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: true } };
-		server.registerResource(name, uri, { title, mimeType: MIME, _meta: meta }, async () => ({ contents: [{ uri, mimeType: MIME, text: view(title, script), _meta: meta }] }));
+		server.registerResource(name, uri, { title, mimeType: MIME, _meta: meta }, async () => ({ contents: [{ uri, mimeType: MIME, text: view(heading, script), _meta: meta }] }));
 	}
 	return server;
 }

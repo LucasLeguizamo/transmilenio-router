@@ -25,7 +25,7 @@ While iterating, run only the affected tests (`pnpm --filter <package> test <fil
 5. Contract changes are additive, and every surface is updated in the same PR.
 6. User locations are not stored, logged or sent to third parties.
 7. Feed, geocoder and user text is untrusted: validate it at the boundary and escape it in HTML.
-8. Code, commits and developer docs in English. Rider text in natural Colombian Spanish.
+8. Code, commits, developer docs and the interface of the CLI (commands, options, help) and MCP (tools, fields, titles, descriptions) in English. The answers riders read, in natural Colombian Spanish.
 9. Smallest code that works: platform and stdlib before dependencies.
 10. Attribution stays visible: TransMilenio S.A. (CC-BY-SA-4.0), OpenStreetMap (ODbL). The project is not official and does not use TransMilenio's logo.
 

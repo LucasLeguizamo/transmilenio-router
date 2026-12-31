@@ -25,11 +25,11 @@ In Claude Code: `claude mcp add transmilenio -- npx -y transmilenio mcp`. Then a
 ### In your terminal
 
 ```bash
-npx transmilenio ruta "San Felipe" "Centro Comercial Santa Fe"
-npx transmilenio llegadas "Avenida Chile" --ruta B16 --watch
+npx transmilenio trip "San Felipe" "Centro Comercial Santa Fe"
+npx transmilenio arrivals "Avenida Chile" --route B16 --watch
 ```
 
-<img src="docs/assets/cli.jpg" width="560" alt="Terminal output with the same trip and the next buses at Avenida Chile">
+<img src="docs/assets/cli.jpg" width="560" alt="Terminal output with the same trip and the next buses at Calle 72">
 
 ### On the web
 
