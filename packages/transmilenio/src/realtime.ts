@@ -1,0 +1,153 @@
+import type { Freshness } from "./contract.ts";
+import { metersBetween } from "./geo.ts";
+import type { Network } from "./network.ts";
+import { type Feed, type FeedAlert, type FeedVehicle, decodeFeed } from "./protobuf.ts";
+import { congestion } from "./router.ts";
+import { epochOf, isoBogota } from "./time.ts";
+
+const BASE = "https://gtfs.transmilenio.gov.co";
+const TIMEOUT_MS = 6000;
+const MAX_BYTES = 12_000_000;
+/** Older than this, positions no longer say where a bus is. */
+const STALE_S = 180;
+/** A single bus that stopped reporting. */
+const LOST_S = 300;
+
+type FeedName = "positions" | "tripupdates" | "alerts";
+const TTL_MS: Record<FeedName, number> = { positions: 15_000, tripupdates: 60_000, alerts: 60_000 };
+
+export interface RealtimeOptions {
+	fetch?: typeof fetch;
+	/** Epoch milliseconds. */
+	now?: () => number;
+}
+
+/** The official feeds: cached, coalesced and never throwing. A feed that fails is `undefined`. */
+export class Realtime {
+	private cache = new Map<FeedName, { until: number; feed: Promise<Feed | undefined> }>();
+	private last = new Map<FeedName, Feed>();
+	private fetch: typeof fetch;
+	readonly now: () => number;
+
+	constructor(options: RealtimeOptions = {}) {
+		this.fetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
+		this.now = options.now ?? Date.now;
+	}
+
+	private load(name: FeedName): Promise<Feed | undefined> {
+		const cached = this.cache.get(name);
+		if (cached && cached.until > this.now()) return cached.feed;
+		const feed = this.download(name).then(
+			(fresh) => {
+				this.last.set(name, fresh);
+				return fresh;
+			},
+			// One bad answer is common: keep the last good feed. Its own timestamp says how old it is.
+			() => this.last.get(name),
+		);
+		this.cache.set(name, { until: this.now() + TTL_MS[name], feed });
+		return feed;
+	}
+
+	private async download(name: FeedName): Promise<Feed> {
+		const res = await this.fetch(`${BASE}/${name}.pb`, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "application/x-protobuf" } });
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const bytes = new Uint8Array(await res.arrayBuffer());
+		if (bytes.length > MAX_BYTES) throw new Error("Feed too large");
+		return decodeFeed(bytes);
+	}
+
+	private freshness(feed: Feed | undefined, maxAgeS = STALE_S): Freshness {
+		if (!feed) return { status: "unavailable" };
+		return { status: this.now() / 1000 - feed.at > maxAgeS ? "stale" : "live", at: isoBogota(feed.at), source: "transmilenio" };
+	}
+
+	async vehicles(): Promise<{ vehicles: FeedVehicle[]; realtime: Freshness }> {
+		const feed = await this.load("positions");
+		return { vehicles: feed?.vehicles.filter((v) => feed.at - v.at < LOST_S) ?? [], realtime: this.freshness(feed) };
+	}
+
+	/** Alerts in force now. The official feed also keeps many that already ended. */
+	async alerts(): Promise<{ alerts: FeedAlert[]; realtime: Freshness }> {
+		const feed = await this.load("alerts");
+		const now = this.now() / 1000;
+		const active = (a: FeedAlert) => !a.periods.length || a.periods.some((p) => (!p.start || p.start <= now) && (!p.end || p.end >= now));
+		return { alerts: feed?.alerts.filter(active) ?? [], realtime: this.freshness(feed, 900) };
+	}
+
+	/** Trips the operator cancelled on a service date: route index -> departure seconds. */
+	async cancelled(net: Network, date: string): Promise<Map<number, Set<number>>> {
+		const feed = await this.load("tripupdates");
+		const out = new Map<number, Set<number>>();
+		if (this.freshness(feed).status !== "live") return out;
+		const day = date.replaceAll("-", "");
+		for (const t of feed!.trips) {
+			const start = startSeconds(t.startTime);
+			const route = t.routeId ? net.routeById(t.routeId) : undefined;
+			if (!t.cancelled || start === undefined || !route?.patterns.length || (t.startDate && t.startDate !== day)) continue;
+			const index = net.patterns[route.patterns[0]].r;
+			const set = out.get(index);
+			if (set) set.add(start);
+			else out.set(index, new Set([start]));
+		}
+		return out;
+	}
+}
+
+export function startSeconds(time: string | undefined): number | undefined {
+	const m = /^(\d{1,2}):(\d\d):(\d\d)$/.exec(time ?? "");
+	return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : undefined;
+}
+
+export interface Track {
+	pattern: number;
+	/** Position of the next stop in the pattern. */
+	next: number;
+	/** Departure of the trip in seconds of its service day, when the feed says it. */
+	start?: number;
+	date?: string;
+	/** Epoch seconds at which the bus reaches a position of the pattern. */
+	eta(position: number): number;
+	/** Same for the timetable. */
+	planned(position: number): number | undefined;
+}
+
+/**
+ * Places a bus on its route and projects it forward with the running times of the timetable.
+ * The feed's own delay field is always near zero, so the position is what counts.
+ */
+export function track(net: Network, v: FeedVehicle, now: number): Track | undefined {
+	const route = v.trip.routeId ? net.routeById(v.trip.routeId) : undefined;
+	const stop = v.stopId ? net.stopIndex(v.stopId) : undefined;
+	if (!route || stop === undefined) return undefined;
+	const start = startSeconds(v.trip.startTime);
+	const candidates = route.patterns.filter((p) => net.patterns[p].s.includes(stop));
+	const own = (p: number) => start !== undefined && Object.values(net.patterns[p].v).some((list) => list.includes(start));
+	const pattern = candidates.find(own) ?? candidates[0];
+	if (pattern === undefined) return undefined;
+	const p = net.patterns[pattern];
+	const date = v.trip.startDate?.replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3");
+	const startEpoch = start !== undefined && date ? epochOf(date, start) : undefined;
+
+	// A loop visits a stop twice: the sequence tells which.
+	const expected = (v.stopSequence ?? 1) - 1;
+	let next = -1;
+	p.s.forEach((s, i) => {
+		if (s === stop && (next < 0 || Math.abs(i - expected) < Math.abs(next - expected))) next = i;
+	});
+	const factor = congestion(p, start ?? ((now - 5 * 3600) % 86_400));
+	let left = 0;
+	if (next > 0) {
+		const [a, b] = [net.stops[p.s[next - 1]], net.stops[p.s[next]]];
+		const segment = metersBetween([a.lon, a.lat], [b.lon, b.lat]);
+		const share = segment > 1 ? Math.min(1, metersBetween([v.lon, v.lat], [b.lon, b.lat]) / segment) : 0;
+		left = share * (p.t[next] - p.t[next - 1]) * factor;
+	}
+	// Before its first stop a bus waits for its departure time.
+	const waiting = next <= 1 && startEpoch !== undefined && startEpoch > v.at;
+	return {
+		pattern, next, start, date,
+		eta: (i) => (waiting ? startEpoch + p.t[i] * factor : v.at + left + (p.t[i] - p.t[next]) * factor),
+		planned: (i) => (startEpoch === undefined ? undefined : startEpoch + p.t[i] * factor),
+	};
+}

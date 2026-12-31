@@ -56,7 +56,7 @@ export interface RideLeg {
 	/** Every stop from boarding to alighting, both included. */
 	stops: StopRef[];
 	geometry: LonLat[];
-	/** Next buses of this route at the boarding stop. Absent if realtime was not requested. */
+	/** Next live buses of this route at the boarding stop that the rider can still catch. Absent if realtime was not requested. */
 	live?: Arrival[];
 	alerts?: Alert[];
 }
@@ -65,8 +65,10 @@ export type Leg = WalkLeg | RideLeg;
 
 export interface TripOption {
 	id: string;
-	label: "recommended" | "fastest" | "fewest_transfers" | "least_walking";
+	label: "recommended" | "fastest" | "fewest_transfers" | "least_walking" | "alternative";
 	recommended: boolean;
+	/** Set when the trip leaves on a later day than the plan asked for: there was no more service. */
+	date?: string;
 	departs: string;
 	arrives: string;
 	durationMin: number;
@@ -150,8 +152,19 @@ export interface Alert {
 export interface Transmilenio {
 	searchPlaces(query: string, limit?: number): Promise<Place[]>;
 	planTrip(req: TripRequest): Promise<TripPlan>;
-	arrivals(stop: string, opts?: { route?: string; limit?: number }): Promise<{ stop: StopRef; arrivals: Arrival[]; realtime: Freshness }>;
+	/** `alternatives` are other stops with a similar name. */
+	arrivals(stop: string, opts?: { route?: string; limit?: number }): Promise<{ stop: StopRef; arrivals: Arrival[]; realtime: Freshness; alternatives: Place[] }>;
 	vehicles(filter?: { route?: string; bbox?: [w: number, s: number, e: number, n: number]; near?: { lat: number; lon: number; radiusM: number } }): Promise<{ vehicles: Vehicle[]; realtime: Freshness }>;
 	alerts(filter?: { route?: string; stop?: string }): Promise<{ alerts: Alert[]; realtime: Freshness }>;
-	route(code: string): Promise<{ routeId: string; route: string; name: string; system: System; color: string; directions: { headsign: string; stops: StopRef[]; geometry: LonLat[] }[] }>;
+	route(code: string): Promise<{ routeId: string; route: string; name: string; system: System; color: string; directions: { routeId: string; headsign: string; stops: StopRef[]; geometry: LonLat[] }[] }>;
+	/** Every station and route, for indexes and sitemaps. */
+	network(): Promise<{ stations: Place[]; routes: RouteSummary[]; feed: string }>;
+}
+
+export interface RouteSummary {
+	routeId: string;
+	route: string;
+	name: string;
+	system: System;
+	color: string;
 }
