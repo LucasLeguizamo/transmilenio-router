@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { LonLat, StopRef, System } from "./contract.ts";
 import { decodePolyline, metersBetween } from "./geo.ts";
 import { canon } from "./text.ts";
+import { serviceDay } from "./time.ts";
 
 export interface Service {
 	/** "1111100", Monday first. */
@@ -21,8 +22,8 @@ export interface Pattern {
 	t: number[];
 	/** Departures per service, seconds of the day (can pass 24 h). */
 	v: Record<string, number[]>;
-	/** Congestion factor per departure hour. */
-	f?: number[];
+	/** Seconds from the first stop to the last of each departure in `v`: the same trip takes longer at rush hour. */
+	d: Record<string, number[]>;
 	/** Headway service: [start, end, headway] per service. */
 	fq?: Record<string, number[][]>;
 	/** [from position, code on the bus sign], when it is not the route code. */
@@ -125,6 +126,7 @@ export class Network {
 	private routeIds: Map<string, number>;
 	private grid = new Map<string, number[]>();
 	private near = new Map<number, Neighbor[]>();
+	private days = new Map<string, string[]>();
 	private shapes?: [string, number[]][];
 
 	constructor(data: NetworkFile) {
@@ -173,6 +175,13 @@ export class Network {
 
 	static load(): Network {
 		return new Network(JSON.parse(file("network.json")) as NetworkFile);
+	}
+
+	/** Services that run on a date. */
+	active(date: string): string[] {
+		let list = this.days.get(date);
+		if (!list) this.days.set(date, (list = serviceDay(this.services, date).active));
+		return list;
 	}
 
 	stopIndex(id: string): number | undefined {

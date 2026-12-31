@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { RideLeg, TripOption, TripPlan } from "../src/contract.ts";
 import { createTransmilenio } from "../src/index.ts";
+import { Network } from "../src/network.ts";
+import { departuresOf } from "../src/router.ts";
 import { at, empty, feeds } from "./helpers.ts";
 
 const now = at("2027-01-19", "12:00");
@@ -156,4 +158,12 @@ test("a holiday the feed does not list yet uses the last holiday's timetable and
 	assert.ok(!listed.notices.some((n) => /festivo/.test(n)));
 	const holiday = createTransmilenio({ fetch: feeds({}).fetch, now: () => at("2027-01-11", "10:00") });
 	assert.match((await holiday.arrivals("Portal Norte")).notice ?? "", /festivo/);
+});
+
+test("a trip keeps its own running time from the official timetable", () => {
+	// Weekday A610-H610 of 15:13 in GTFS_20261230: stop 132 at 19:52:53. With hourly averages it was 40 minutes early.
+	const net = Network.load();
+	const p = net.routeById("14071")!.patterns.map((i) => net.patterns[i]).find((x) => x.v["1"]?.includes(54_780) && net.stops[x.s[131]]?.id === "52498")!;
+	const trip = departuresOf(p, { active: ["1"] }).fixed.find((x) => x.start === 54_780)!;
+	assert.ok(Math.abs(trip.start + p.t[131] * trip.factor - 71_573) < 5);
 });

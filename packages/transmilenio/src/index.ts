@@ -6,7 +6,7 @@ import { Network, type Route, walkSeconds } from "./network.ts";
 import { Places } from "./places.ts";
 import type { FeedVehicle } from "./protobuf.ts";
 import { Realtime, track } from "./realtime.ts";
-import { type Access, type Day, type Journey, LONG_WAIT_S, congestion, departuresOf, rank, search, waiting } from "./router.ts";
+import { type Access, type Day, type Journey, LONG_WAIT_S, departuresOf, rank, search, waiting } from "./router.ts";
 import { bogota, clock, epochOf, isoBogota, parseDate, parseTime, serviceDay, shiftDate } from "./time.ts";
 
 export type * from "./contract.ts";
@@ -333,7 +333,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 					if (passes < seconds || passes > seconds + ARRIVALS_WINDOW_S || running.has(key(r.id, date, start))) return;
 					out.push({ routeId: r.id, route: net.sign(pattern, position), system: r.system, color: r.color, headsign: net.headsign(pattern, position), at: isoBogota(epochOf(date, passes)), min: Math.round((passes - seconds) / 60), basis: "scheduled" });
 				};
-				for (const start of fixed) add(start, start + p.t[position] * congestion(p, start));
+				for (const { start, factor } of fixed) add(start, start + p.t[position] * factor);
 				for (const [a, b, headway] of headways) for (let start = a, n = 0; start < b && n < 2000; start += headway, n++) add(start, start + p.t[position]);
 			}
 			const count = Math.min(Math.max(1, Math.floor(limit) || 10), 50);

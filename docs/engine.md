@@ -17,18 +17,18 @@ flowchart LR
 
 | File | Size | Content |
 |---|---|---|
-| `network.json` | 2.5 MB | 8,327 stops, 1,045 routes and 1,299 patterns with the departures of 154,853 trips |
+| `network.json` | 3.2 MB | 8,327 stops, 1,045 routes and 1,299 patterns with the departures of 154,853 trips |
 | `shapes.json` | 1.0 MB | Street geometry of each pattern, read on first use |
 | `places.json` | 0.4 MB | 4,162 places and the limits of 20 localities |
 | `streets.json` | 0.5 MB | 44,681 street corners, read on the first address |
 
 Rebuild them with `pnpm --filter transmilenio data`. It downloads about 100 MB. [`update-data.yml`](../.github/workflows/update-data.yml) does it every Monday and opens a pull request; it fails if the feed is broken or 30% smaller.
 
-A pattern is a sequence of stops. Trips of one pattern share average running times and a congestion factor per hour, so an arrival can differ from the published timetable by a few minutes.
+A pattern is a sequence of stops. In the feed all trips of a pattern have the same running times, stretched by the traffic of the hour, so the index keeps one profile and the duration of each trip. That gives the published time back: across 984,758 stop times of 19,354 trips the largest difference was under 0.1 minutes. `build-network.ts` does not check this, so measure it again if the feed changes its format.
 
 ## Routing
 
-RAPTOR over the timetable: each round allows one more bus. A rider can walk 1,200 m to a station and 500 m to a street stop, or 2,000 m when nothing is closer. The plan runs over all services and again over trunk services only. Options are ranked by time plus a cost for each transfer and each minute on foot, and options that lose on every count are dropped. A wait of more than 20 minutes between buses costs extra, and the plan looks for a later departure that arrives at the same time.
+RAPTOR over the timetable: each round allows one more bus. A rider can walk 1,200 m to a station and 500 m to a street stop, or 2,000 m when nothing is closer. The plan runs over all services and again over trunk services only. Options are ranked by time plus a cost for each transfer and each minute on foot, and options that lose on every count are dropped. Against an independent search (connection scan) on 149 random trips, the earliest arrival was the same in 148; the other was 0.6 minutes later because of the limit of four buses. A wait of more than 20 minutes between buses costs extra, and the plan looks for a later departure that arrives at the same time.
 
 Holidays use the Sunday service of the feed. The feed lists them only some months ahead: for a later Colombian holiday the plan uses the service of the last listed one and says so. Before 4:00 the night trips of the day before still count. When service has ended, the plan offers the first trip of a later day and says so.
 

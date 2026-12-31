@@ -3,7 +3,7 @@ import { metersBetween } from "./geo.ts";
 import type { Network } from "./network.ts";
 import { type Feed, type FeedAlert, type FeedVehicle, decodeFeed } from "./protobuf.ts";
 import { congestion } from "./router.ts";
-import { DAY, epochOf, isoBogota, shiftDate } from "./time.ts";
+import { bogota, DAY, epochOf, isoBogota, shiftDate } from "./time.ts";
 
 /** A bus this close to a stop is still at it. */
 const AT_STOP_M = 60;
@@ -139,7 +139,8 @@ export function track(net: Network, v: FeedVehicle, now: number): Track | undefi
 	p.s.forEach((s, i) => {
 		if (s === stop && (last < 0 || Math.abs(i - expected) < Math.abs(last - expected))) last = i;
 	});
-	const factor = congestion(p, start ?? ((now - 5 * 3600) % 86_400));
+	const today = bogota(now);
+	const factor = congestion(p, start ?? today.seconds, net.active(date ?? today.date));
 	const metersTo = (i: number) => metersBetween([v.lon, v.lat], [net.stops[p.s[i]].lon, net.stops[p.s[i]].lat]);
 	const gone = metersTo(last);
 	const atStop = gone < AT_STOP_M || last === p.s.length - 1;

@@ -9,7 +9,7 @@
  * - routes:   [route_id, short_name, long_name, agency_id, route_type]
  * - stops:    [stop_id, name, lat, lon, parent index or -1, stop_code, location_type]
  * - patterns: { r: route index, s: stop indices, t: average seconds from the first stop,
- *               v: { service: departure seconds }, f?: congestion factor per departure hour,
+ *               v: { service: departure seconds }, d: { service: seconds from first to last stop of each departure },
  *               fq?: { service: [[start, end, headway]] }, h?: [[from position, code on the bus sign]] }
  * shapes.json: per pattern [encoded polyline, vertex index of each stop (delta encoded)]
  */
@@ -233,19 +233,17 @@ async function build(zip: string) {
 	const patterns = sorted.map((g): Pattern => {
 		const t = Array.from(g.sum, (x) => Math.round(x / g.n));
 		const v: Record<string, number[]> = {};
-		const byHour: number[][] = Array.from({ length: 30 }, () => []);
-		for (const [start, duration, id] of g.trips) {
+		const d: Record<string, number[]> = {};
+		for (const [start, duration, id] of g.trips.sort((a, b) => a[0] - b[0])) {
 			(v[id] ??= []).push(start);
-			if (t.at(-1)! > 0) byHour[Math.floor(start / 3600)]?.push(duration / t.at(-1)!);
+			(d[id] ??= []).push(duration);
 		}
-		for (const id in v) v[id].sort((a, b) => a - b);
-		const f = byHour.map((x) => (x.length ? +(x.reduce((a, b) => a + b, 0) / x.length).toFixed(2) : 1));
 		return {
 			r: g.r,
 			s: g.s.map((s) => remap.get(s)!),
 			t,
 			v,
-			...(f.some((x) => Math.abs(x - 1) > 0.03) ? { f } : {}),
+			d,
 			...(Object.keys(g.fq).length ? { fq: g.fq } : {}),
 			...signChanges(routes[g.r][1], g.signs),
 		};

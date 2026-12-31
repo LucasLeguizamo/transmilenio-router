@@ -47,45 +47,65 @@ type Ride = Extract<Part, { type: "ride" }>;
 type Label = { type: "access"; access: Access } | { type: "ride"; ride: Ride } | { type: "transfer"; from: number; seconds: number; meters: number; ride: Ride };
 
 interface Departures {
-	fixed: number[];
+	/** Every trip in order, with its running time over the average of the pattern. In the feed all trips of a pattern are the same profile, stretched. */
+	fixed: { start: number; factor: number }[];
 	headways: number[][];
+	minFactor: number;
 	maxFactor: number;
 }
 
-export const congestion = (p: Pattern, start: number) => p.f?.[Math.floor(Math.max(0, start) / 3600)] ?? 1;
+const factorOf = (p: Pattern, service: string, i: number) => (p.d[service]?.[i] ?? 0) / p.t[p.t.length - 1] || 1;
+
+/** Running time factor of the trip that leaves at `start`, or of the closest one. */
+export function congestion(p: Pattern, start: number, active: string[]): number {
+	const own = active.filter((s) => p.v[s]?.length);
+	let factor = 1;
+	let gap = Infinity;
+	for (const service of own.length ? own : Object.keys(p.v))
+		p.v[service].forEach((s, i) => {
+			if (Math.abs(s - start) >= gap) return;
+			gap = Math.abs(s - start);
+			factor = factorOf(p, service, i);
+		});
+	return factor;
+}
 
 export function departuresOf(p: Pattern, day: Day): Departures {
-	const maxFactor = p.f ? Math.max(1, ...p.f) : 1;
 	const cancelled = day.cancelled?.get(p.r);
-	let fixed = day.active.flatMap((s) => p.v[s] ?? []);
+	const trips = (s: string) => (p.v[s] ?? []).map((start, i) => ({ start, factor: factorOf(p, s, i) }));
+	let fixed = day.active.flatMap(trips);
 	const headways = day.active.flatMap((s) => p.fq?.[s] ?? []);
-	const length = p.t[p.t.length - 1] * maxFactor;
+	const length = p.t[p.t.length - 1];
 	for (const s of day.previous ?? []) {
-		for (const start of p.v[s] ?? []) if (start + length >= DAY) fixed.push(start - DAY);
+		for (const { start, factor } of trips(s)) if (start + length * factor >= DAY) fixed.push({ start: start - DAY, factor });
 		for (const [a, b, headway] of p.fq?.[s] ?? []) if (b + length > DAY) headways.push([a - DAY, b - DAY, headway]);
 	}
-	if (cancelled) fixed = fixed.filter((start) => !cancelled.has(start));
-	return { fixed: fixed.sort((a, b) => a - b), headways, maxFactor };
+	if (cancelled) fixed = fixed.filter(({ start }) => !cancelled.has(start));
+	let [minFactor, maxFactor] = [1, 1];
+	for (const { factor } of fixed) {
+		minFactor = Math.min(minFactor, factor);
+		maxFactor = Math.max(maxFactor, factor);
+	}
+	return { fixed: fixed.sort((a, b) => a.start - b.start), headways, minFactor, maxFactor };
 }
 
 /** First trip of the pattern that passes position `i` at or after `ready`. */
-function firstTrip(p: Pattern, i: number, ready: number, { fixed, headways, maxFactor }: Departures) {
+function firstTrip(p: Pattern, i: number, ready: number, { fixed, headways, minFactor, maxFactor }: Departures) {
 	let best: { start: number; factor: number; passes: number } | undefined;
 	let low = 0;
 	let high = fixed.length;
 	const limit = ready - p.t[i] * maxFactor;
 	while (low < high) {
 		const middle = (low + high) >> 1;
-		if (fixed[middle] < limit) low = middle + 1;
+		if (fixed[middle].start < limit) low = middle + 1;
 		else high = middle;
 	}
-	// The hourly factor lets a trip overtake the one before it, so look at a few.
-	for (let k = low, seen = 0; k < fixed.length && seen < 4; k++) {
-		const factor = congestion(p, fixed[k]);
-		const passes = fixed[k] + p.t[i] * factor;
-		if (passes < ready) continue;
-		seen++;
-		if (!best || passes < best.passes) best = { start: fixed[k], factor, passes };
+	// A faster trip can overtake the one before it: look until no later trip can win.
+	for (let k = low; k < fixed.length; k++) {
+		const { start, factor } = fixed[k];
+		if (best && start + p.t[i] * minFactor >= best.passes) break;
+		const passes = start + p.t[i] * factor;
+		if (passes >= ready && (!best || passes < best.passes)) best = { start, factor, passes };
 	}
 	for (const [from, to, headway] of headways) {
 		const start = Math.max(from, from + Math.ceil((ready - p.t[i] - from) / headway) * headway);
