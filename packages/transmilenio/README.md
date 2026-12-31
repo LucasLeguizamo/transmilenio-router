@@ -37,11 +37,12 @@ Needs Node 22 or later.
 | `transmilenio ruta "<origen>" "<destino>"` | Plans a trip |
 | `transmilenio llegadas "<estación>" [--ruta B16] [--watch]` | Next buses at a station or stop |
 | `transmilenio buses <ruta> [--watch]` | Where the buses of a route are |
+| `transmilenio recorrido <ruta>` | Ordered stops and representative directions |
 | `transmilenio alertas` | Service alerts in force |
 | `transmilenio lugares "<texto>"` | Finds a place and its id |
 | `transmilenio mcp` | MCP server over stdio |
 
-Installed globally it is also `tm`. Every command takes `--json`. [All options](https://github.com/LucasLeguizamo/transmilenio-router/blob/main/docs/cli.md).
+Installed globally it is also `tm`. Data commands take `--json`. For agent and script use, `tm ruta "San Felipe" "Centro Comercial Santa Fe" --json --resumen` returns the compact MCP itinerary. Add `--sin-en-vivo` for schedules only. [All options](https://github.com/LucasLeguizamo/transmilenio-router/blob/main/docs/cli.md).
 
 ## MCP server
 

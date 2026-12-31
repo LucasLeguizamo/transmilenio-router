@@ -273,7 +273,8 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 			if (live && !later) {
 				fresh = await attachLive(options, date);
 				if (fresh.status !== "live") notices.push("No hay datos en vivo en este momento. Los horarios son los programados.");
-			} else if (!live) notices.push("Horarios programados. Los buses en vivo aparecen cuando el viaje sale en los próximos 90 minutos.");
+			} else if (req.live === false) notices.push("Consulta de horarios programados, sin solicitar datos en vivo.");
+			else if (!live) notices.push("Horarios programados. Los buses en vivo aparecen cuando el viaje sale en los próximos 90 minutos.");
 			return {
 				origin: origin.place, destination: destination.place, originAlternatives: origin.alternatives, destinationAlternatives: destination.alternatives,
 				date, time: clock(from), options, notices, realtime: fresh, feed: net.feed.source, attribution: [net.attribution, places.attribution],

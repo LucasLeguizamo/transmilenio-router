@@ -7,7 +7,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { getToolUiResourceUri, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { TripPlan } from "../src/contract.ts";
 import { createTransmilenio } from "../src/index.ts";
-import { arrivalsView, tripView } from "../src/terminal.ts";
+import { arrivalsView, tripView, vehiclesView } from "../src/terminal.ts";
 import { tripText } from "../src/text-output.ts";
 
 const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
@@ -21,7 +21,7 @@ test("MCP over stdio: tools, a trip, an ambiguous place, an error and the views"
 	await client.connect(new StdioClientTransport({ command: process.execPath, args: [...OFFLINE, "mcp"], stderr: "ignore" }));
 	try {
 		const { tools } = await client.listTools();
-		assert.deepEqual(tools.map((t) => t.name), ["plan_trip", "search_places", "stop_arrivals", "live_buses", "service_alerts"]);
+		assert.deepEqual(tools.map((t) => t.name), ["plan_trip", "search_places", "stop_arrivals", "live_buses", "service_alerts", "route_info"]);
 		assert.ok(tools.every((t) => t.annotations?.readOnlyHint && t.outputSchema && t.description));
 
 		// The client checks structuredContent against the output schema.
@@ -29,6 +29,9 @@ test("MCP over stdio: tools, a trip, an ambiguous place, an error and the views"
 		const plan = trip.structuredContent as unknown as TripPlan;
 		const text = (trip.content[0] as { text: string }).text;
 		assert.ok(plan.destination.lat > 4.75);
+		assert.match(text, /Origen: .*\[(?:poi|stop):/);
+		assert.match(text, /horarios del itinerario programados/i);
+		assert.ok(text.indexOf("Si el destino") < text.indexOf("Recomendada"));
 		assert.match(text, /Recomendada: \d+ min/);
 		assert.match(text, /Si el destino es otro lugar[\s\S]*\[poi:/);
 		assert.ok(!JSON.stringify(plan).includes("geometry"), "geometry is for the view");
@@ -43,7 +46,13 @@ test("MCP over stdio: tools, a trip, an ambiguous place, an error and the views"
 
 		const unknown = await client.callTool({ name: "plan_trip", arguments: { ...golden, origin: "zzqqxx" } });
 		assert.ok(unknown.isError);
-		assert.match((unknown.content[0] as { text: string }).text, /No encontré/);
+		assert.match((unknown.content[0] as { text: string }).text, /\[place_not_found\].*No encontré/);
+
+		const route = await client.callTool({ name: "route_info", arguments: { route: "B18" } });
+		assert.ok(!route.isError);
+		assert.ok(!JSON.stringify(route.structuredContent).includes("geometry"));
+		assert.match((route.content[0] as { text: string }).text, /Calle 72/);
+		assert.match((route.content[0] as { text: string }).text, /Algunas variantes pueden pasar por otras paradas/);
 
 		const { resources } = await client.listResources();
 		assert.equal(resources.length, 2);
@@ -70,6 +79,16 @@ test("CLI: a trip as text and as JSON", () => {
 	assert.ok(!text.stdout.includes("\u001b"), "no colors in a pipe");
 	const json = JSON.parse(cli(...goldenArgs, "--json").stdout) as TripPlan;
 	assert.ok(json.options[0].legs.length && json.destinationAlternatives.length);
+	const compact = cli(...goldenArgs, "--json", "--resumen", "--sin-en-vivo");
+	assert.equal(compact.status, 0, compact.stderr);
+	assert.ok(!compact.stdout.includes("geometry"));
+	assert.ok(compact.stdout.includes("stopCount"));
+	assert.ok(compact.stdout.length < JSON.stringify(json).length);
+	const unknown = cli("ruta", "zzqqxx", golden.destination, "--json");
+	assert.equal(JSON.parse(unknown.stderr).code, "place_not_found");
+	const route = cli("recorrido", "B18", "--json");
+	assert.equal(route.status, 0, route.stderr);
+	assert.ok(JSON.parse(route.stdout).directions[0].stops.length);
 });
 
 test("CLI: exit codes, and problems go to stderr", () => {
@@ -90,6 +109,7 @@ test("terminal views fit the width, and feed text cannot control the terminal", 
 	assert.ok(tripView(plan, { depth: 24, width: 80 }).includes("\u001b[1;48;2;"));
 	assert.ok(!tripView(plan, { depth: 1, width: 80 }).includes("\u001b"));
 	assert.match(tripText(plan), /TransMilenio S\.A\. \(CC-BY-SA-4\.0\)/);
+	assert.match(vehiclesView("B18", { vehicles: [], realtime: { status: "stale" } }, new Map(), { depth: 1, width: 80 }), /atrasados/);
 	const stop = { id: "1", name: "X", lat: 0, lon: 0 };
 	assert.match(arrivalsView({ stop, arrivals: [], realtime: { status: "unavailable" }, alternatives: [] }, { depth: 1, width: 80 }), /sin datos en vivo[\s\S]*No hay buses/);
 });

@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Transmilenio, TripPlan } from "./contract.ts";
-import { alertsText, arrivalsText, placesText, tripText, vehiclesText } from "./text-output.ts";
+import type { Transmilenio } from "./contract.ts";
+import { TripError } from "./errors.ts";
+import { routeSummary, tripSummary } from "./summary.ts";
+import { alertsText, arrivalsText, placesText, routeText, tripText, vehiclesText } from "./text-output.ts";
 
 const MIME = "text/html;profile=mcp-app";
 const TRIP_VIEW = "ui://transmilenio/trip.html";
@@ -46,22 +48,6 @@ const Trip = z.object({
 	notices: z.array(z.string()), realtime: Realtime, feed: z.string(), attribution: z.array(z.string()),
 });
 
-/** The trip without geometry or every stop: that goes only to the view, not to the model. */
-const summary = (plan: TripPlan): z.infer<typeof Trip> => ({
-	...plan,
-	options: plan.options.map((o) => ({
-		...o,
-		legs: o.legs.map((leg) => {
-			if (leg.type === "walk") {
-				const { geometry: _, ...walk } = leg;
-				return walk;
-			}
-			const { geometry: _, stops, ...ride } = leg;
-			return { ...ride, stopCount: stops.length - 1 };
-		}),
-	})),
-});
-
 const reply = (text: string, structuredContent: Record<string, unknown>, meta?: Record<string, unknown>): CallToolResult => ({ content: [{ type: "text", text }], structuredContent, ...(meta ? { _meta: meta } : {}) });
 
 /** What the rider can fix goes back to the model. Anything else is logged, not leaked. */
@@ -69,9 +55,9 @@ async function guard(run: () => Promise<CallToolResult>): Promise<CallToolResult
 	try {
 		return await run();
 	} catch (error) {
-		const known = error instanceof Error && error.name === "TripError";
+		const known = error instanceof TripError;
 		if (!known) console.error("[transmilenio]", error);
-		return { isError: true, content: [{ type: "text", text: known ? error.message : "Algo falló de nuestro lado. Intenta de nuevo en un momento." }] };
+		return { isError: true, content: [{ type: "text", text: known ? `[${error.code}] ${error.message}` : "[internal_error] Algo falló de nuestro lado. Intenta de nuevo en un momento." }] };
 	}
 }
 
@@ -86,7 +72,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 			instructions:
 				"Public transport in Bogotá: TransMilenio, SITP and TransMiCable, with live buses. For \"how do I get from A to B\" call plan_trip directly with what the user said. " +
 				"When a result has originAlternatives or destinationAlternatives and the user's words do not settle which one it is, ask before giving directions: a wrong place gives a wrong trip. " +
-				"Say whether a time is live (basis: live) or scheduled. Answer in the user's language. Unofficial project; data by TransMilenio S.A. and OpenStreetMap contributors.",
+				"Trip departure and arrival clocks are scheduled; only arrivals with basis: live come from realtime. Reuse the selected place ids when refining a trip, and keep the original date and time unless the user changes them. Answer in the user's language. Unofficial project; data by TransMilenio S.A. and OpenStreetMap contributors.",
 		},
 	);
 
@@ -99,6 +85,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 			date: z.string().max(10).optional().describe("YYYY-MM-DD in Bogotá. Default: today"),
 			time: z.string().max(5).optional().describe("Departure time, HH:MM in 24 hours, Bogotá. Default: now"),
 			maxTransfers: z.number().int().min(0).max(3).optional().describe("Default 3"),
+			live: z.boolean().optional().describe("Set false for schedules only; default is live for nearby departure times"),
 			trunkOnly: z.boolean().optional().describe("Only TransMilenio stations, no street buses"),
 		}),
 		outputSchema: Trip,
@@ -108,7 +95,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 		const plan = await tm.planTrip(args);
 		const routes = new Set(plan.options.flatMap((o) => o.legs.flatMap((l) => (l.type === "ride" ? [l.routeId] : []))));
 		const buses = plan.realtime.status === "live" && routes.size ? (await tm.vehicles()).vehicles.filter((v) => routes.has(v.routeId)) : [];
-		return reply(tripText(plan), summary(plan), { "transmilenio/plan": plan, "transmilenio/buses": buses });
+		return reply(tripText(plan), tripSummary(plan), { "transmilenio/plan": plan, "transmilenio/buses": buses });
 	}));
 
 	server.registerTool("search_places", {
@@ -124,11 +111,11 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 
 	server.registerTool("stop_arrivals", {
 		title: "Próximos buses",
-		description: "Next buses at a TransMilenio station or SITP stop in the next 90 minutes. Each one says if it is live or scheduled.",
+		description: "Next buses at a TransMilenio station or SITP stop in the next 90 minutes. Each one says if it is live or scheduled. Check alternatives if the stop name is ambiguous.",
 		inputSchema: z.object({
 			stop: query("Station or stop name, stop code (\"002A00\") or place id"),
 			route: z.string().trim().min(1).max(40).optional().describe("Only this route, e.g. \"B16\""),
-			limit: z.number().int().min(1).max(30).optional().describe("Default 10"),
+			limit: z.number().int().min(1).max(50).optional().describe("Default 10"),
 		}),
 		outputSchema: z.object({ stop: Stop, arrivals: z.array(Arrival), realtime: Realtime, alternatives: z.array(Place), notice: z.string().optional() }),
 		annotations: READ_ONLY,
@@ -149,7 +136,7 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 		outputSchema: z.object({ vehicles: z.array(Vehicle), total: z.number(), realtime: Realtime }),
 		annotations: READ_ONLY,
 	}, ({ limit = 30, route, near }) => guard(async () => {
-		if (!route && !near) return { isError: true, content: [{ type: "text", text: "Dime una ruta (por ejemplo B16) o un punto para buscar buses cerca." }] };
+		if (!route && !near) throw new TripError("invalid_input", "Dime una ruta (por ejemplo B16) o un punto para buscar buses cerca.");
 		const { vehicles: all, realtime } = await tm.vehicles({ route, near });
 		const vehicles = all.slice(0, limit);
 		return reply(vehiclesText(vehicles, realtime, all.length), { vehicles, total: all.length, realtime });
@@ -164,6 +151,17 @@ export function createMcpServer(tm: Transmilenio): McpServer {
 	}, (args) => guard(async () => {
 		const { alerts, realtime } = await tm.alerts(args);
 		return reply(alertsText(alerts, realtime), { alerts, realtime });
+	}));
+
+	server.registerTool("route_info", {
+		title: "Consultar una ruta",
+		description: "Lists the representative directions and ordered stops of a TransMilenio or SITP route, including terminal destinations. Use for questions about typical stops and terminals. Variants may serve additional stops; use stop_arrivals for current service at a stop or plan_trip for a journey at a specific time. This is scheduled route information.",
+		inputSchema: z.object({ route: z.string().trim().min(1).max(40).describe("Route code, e.g. B16") }),
+		outputSchema: z.object({ routeId: z.string(), route: z.string(), name: z.string(), system: System, color: z.string(), directions: z.array(z.object({ routeId: z.string(), headsign: z.string(), stops: z.array(Stop) })) }),
+		annotations: READ_ONLY,
+	}, ({ route }) => guard(async () => {
+		const result = routeSummary(await tm.route(route));
+		return reply(routeText(result), result);
 	}));
 
 	for (const [name, uri, title, script] of [["trip-view", TRIP_VIEW, "Tu viaje", "trip.js"], ["arrivals-view", ARRIVALS_VIEW, "Próximos buses", "arrivals.js"]] as const) {
