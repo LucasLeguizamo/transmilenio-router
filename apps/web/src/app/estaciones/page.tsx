@@ -9,20 +9,22 @@ export const metadata: Metadata = pageMeta("/estaciones", "Todas las estaciones 
 
 export default async function Stations() {
 	const { stations } = await tm.network();
-	const areas = Map.groupBy(stations.toSorted((a, b) => a.name.localeCompare(b.name, "es", { numeric: true })), (s) => s.detail.split(" · ")[1] ?? "Otras");
+	const areas = Map.groupBy(stations.toSorted((a, b) => a.name.localeCompare(b.name, "es", { numeric: true })), (s) => (s.id.startsWith("stop:cable_") ? "TransMiCable" : /^Portal /.test(s.name) ? "Portales" : (s.detail.split(" · ")[1] ?? "Otras")));
+	const FIRST = ["TransMiCable", "Portales"];
 	return (
 		<>
 			<header className="sign agents-top">
-				<Link className="back" href="/">
-					Buscar un viaje
-				</Link>
+				<nav className="trail" aria-label="Dónde estás">
+					<Link href="/">Buscar un viaje</Link>
+					<Link href="/mapa">Mapa</Link>
+				</nav>
 				<h1>Todas las estaciones</h1>
 				<p>Abre una estación para ver sus rutas y los próximos buses.</p>
 			</header>
 			<main className="agents">
-				{[...areas].sort(([a], [b]) => a.localeCompare(b, "es")).map(([area, list]) => (
+				{[...areas].sort(([a], [b]) => FIRST.indexOf(b) - FIRST.indexOf(a) || a.localeCompare(b, "es")).map(([area, list]) => (
 					<section key={area}>
-						<h2>{area}</h2>
+						<h2>{FIRST.includes(area) ? area : `Estaciones en ${area}`}</h2>
 						<ul className="index">
 							{list.map((s) => (
 								<li key={s.id}>

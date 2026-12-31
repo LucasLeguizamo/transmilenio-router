@@ -88,3 +88,13 @@ export function tripHref(from: Pick<Place, "id" | "name">, to: Pick<Place, "id" 
 
 /** The same trip keeps its key when its times change. */
 export const optionKey = (o: TripOption) => rides(o).map((r) => `${r.routeId}@${r.board.id}`).join(">") || "walk";
+
+/** The course of a bus in Google Maps. It takes 9 points between the ends, so the streets in between are its own guess. */
+export function googleMapsRoute(stops: { lat: number; lon: number }[]): string {
+	const at = (s: { lat: number; lon: number }) => `${s.lat},${s.lon}`;
+	const inner = stops.slice(1, -1);
+	const n = Math.min(9, inner.length);
+	const waypoints = Array.from({ length: n }, (_, i) => at(inner[Math.floor(((i + 0.5) * inner.length) / n)])).join("|");
+	return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: at(stops[0]), destination: at(stops.at(-1)!), ...(waypoints ? { waypoints } : {}), travelmode: "driving" })}`;
+}
+export const googleMapsPlace = (s: { lat: number; lon: number }) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${s.lat},${s.lon}` })}`;

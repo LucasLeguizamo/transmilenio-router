@@ -4,6 +4,7 @@
 |---|---|---|
 | Home | `/` | yes |
 | Every route, every station | `/rutas`, `/estaciones` | yes |
+| Map | `/mapa`: every view of it is the same page | yes |
 | A route | `/ruta/b11`: the code on the bus, in lowercase | yes |
 | A station | `/estacion/calle-72-9122`: name and stop id | yes |
 | A street stop | `/estacion/br-el-ensueno-55389` | no, but every one is linked from its routes |

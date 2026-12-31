@@ -1,13 +1,11 @@
 "use client";
 
-import "maplibre-gl/dist/maplibre-gl.css";
-import { AttributionControl, LngLatBounds, Map as GlMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { LngLatBounds, Marker, type GeoJSONSource } from "maplibre-gl";
+import { useEffect, useRef } from "react";
 import type { LonLat, StopRef, Vehicle } from "transmilenio";
 import { routePaint } from "@/lib/format";
+import { useGlMap } from "./useGlMap";
 import { POLL_MS } from "./useLive";
-
-setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
 
 export interface MapLine {
 	color?: string;
@@ -21,15 +19,6 @@ interface Props {
 	to?: { name: string; lat: number; lon: number };
 	vehicles: Vehicle[];
 }
-
-const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
-const LOCALE = {
-	"NavigationControl.ZoomIn": "Acercar",
-	"NavigationControl.ZoomOut": "Alejar",
-	"AttributionControl.ToggleAttribution": "Fuentes del mapa",
-	"Map.Title": "Mapa",
-};
-const BOGOTA: LonLat = [-74.085, 4.66];
 
 const features = (lines: MapLine[]) => ({
 	type: "FeatureCollection" as const,
@@ -76,37 +65,7 @@ interface Bus {
 }
 
 export default function TripMap({ lines, from, to, vehicles }: Props) {
-	const box = useRef<HTMLDivElement>(null);
-	const [map, setMap] = useState<GlMap | null>(null);
-	const [broken, setBroken] = useState(false);
-
-	useEffect(() => {
-		if (!box.current) return;
-		const dark = matchMedia("(prefers-color-scheme: dark)");
-		let gl: GlMap;
-		try {
-			gl = new GlMap({ container: box.current, style: STYLE[dark.matches ? "dark" : "light"], center: BOGOTA, zoom: 11, attributionControl: false, locale: LOCALE, dragRotate: false, pitchWithRotate: false });
-		} catch {
-			// No WebGL. The trip is complete in the panel.
-			// eslint-disable-next-line react-hooks/set-state-in-effect
-			setBroken(true);
-			return;
-		}
-		gl.touchZoomRotate.disableRotation();
-		gl.addControl(new NavigationControl({ showCompass: false }), "top-right");
-		const narrow = box.current.clientWidth < 800 && innerWidth < 800;
-		gl.addControl(new AttributionControl({ compact: narrow }), narrow ? "top-left" : "bottom-right");
-		// On a phone the notice starts folded behind its button; the footer always shows it in full.
-		if (narrow) gl.once("idle", () => gl.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
-		const theme = () => gl.setStyle(STYLE[dark.matches ? "dark" : "light"]);
-		dark.addEventListener("change", theme);
-		gl.once("style.load", () => setMap(gl));
-		return () => {
-			dark.removeEventListener("change", theme);
-			gl.remove();
-			setMap(null);
-		};
-	}, []);
+	const { box, map, broken } = useGlMap();
 
 	useEffect(() => {
 		if (!map) return;

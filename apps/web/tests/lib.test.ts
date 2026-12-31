@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { clock, clockAt, distance, duration, routeHref, routePaint, stopHref, stopId, tripHref } from "@/lib/format";
+import { clock, clockAt, distance, duration, googleMapsRoute, routeHref, routePaint, stopHref, stopId, tripHref } from "@/lib/format";
 import { publicError } from "@/lib/http";
+import { mapHref, parseMap } from "@/lib/map";
 import { openApi, parsePage, queries } from "@/lib/schema";
 
 const lum = (hex: string) => {
@@ -27,6 +28,20 @@ describe("format", () => {
 		expect([routeHref("B11"), routeHref("6-5C")]).toEqual(["/ruta/b11", "/ruta/6-5c"]);
 		expect(stopHref({ id: "10023", name: "Av. Jiménez - CL 13" })).toBe("/estacion/av-jimenez-cl-13-10023");
 		for (const id of ["10023", "cable_tunal"]) for (const param of [id, `stop:${id}`, stopHref({ id, name: "Calle 72" }).slice(10)]) expect(stopId(param)).toBe(id);
+	});
+	it("shares a map with the same routes and layers", () => {
+		const read = (href: string) => parseMap(Object.fromEntries(new URL(href, "https://x.co").searchParams), ["B11", "291", "6-5C"], ["Suba"]);
+		const view = { on: ["zonal", "buses"] as const, routes: ["B11", "6-5C"], area: "Suba" };
+		expect(read(mapHref({ ...view, on: [...view.on] }))).toEqual(view);
+		expect(read(mapHref({ on: [], routes: [], area: "" })).on).toEqual([]);
+		expect(read("/mapa").on).toEqual(["trunk", "cable", "portals", "stations"]);
+		expect(read("/mapa?rutas=b11,nope,B11&localidad=x")).toEqual({ on: [], routes: ["B11"], area: "" });
+	});
+	it("fits a route in the points that Google Maps accepts", () => {
+		const q = new URL(googleMapsRoute(Array.from({ length: 102 }, (_, i) => ({ lat: 4 + i / 1000, lon: -74 })))).searchParams;
+		expect([q.get("origin"), q.get("destination")]).toEqual(["4,-74", "4.101,-74"]);
+		expect(q.get("waypoints")!.split("|")).toHaveLength(9);
+		expect(new URL(googleMapsRoute([{ lat: 4, lon: -74 }, { lat: 5, lon: -74 }])).searchParams.has("waypoints")).toBe(false);
 	});
 	it("rounds durations and distances", () => {
 		expect([duration(44.4), duration(60), duration(95)]).toEqual(["44 min", "1 h", "1 h 35 min"]);
@@ -65,7 +80,7 @@ it("shows rider errors and hides internal ones", () => {
 
 it("documents every endpoint with its real limits", () => {
 	const doc = openApi("https://example.com");
-	expect(Object.keys(doc.paths)).toEqual(["trips", "places", "arrivals", "vehicles", "alerts"].map((p) => `/api/v1/${p}`));
+	expect(Object.keys(doc.paths)).toEqual(["trips", "places", "arrivals", "vehicles", "alerts", "map"].map((p) => `/api/v1/${p}`));
 	const trips = doc.paths["/api/v1/trips"].get as { parameters: { name: string; required: boolean; schema: object }[] };
 	expect(trips.parameters.filter((p) => p.required).map((p) => p.name)).toEqual(["origin", "destination"]);
 	expect(trips.parameters[0].schema).toMatchObject({ type: "string", maxLength: 120 });

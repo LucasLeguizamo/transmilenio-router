@@ -8,7 +8,7 @@ import { Footer } from "@/components/Planner";
 import { Stage } from "@/components/Stage";
 import { Plate } from "@/components/signs";
 import { tm } from "@/lib/core";
-import { routeHref, stopHref, stopId, stopPlace } from "@/lib/format";
+import { googleMapsPlace, routeHref, stopHref, stopId, stopPlace } from "@/lib/format";
 import { publicError } from "@/lib/http";
 import { pageMeta, siteUrl } from "@/lib/site";
 
@@ -57,7 +57,10 @@ export default async function StopPage({ params }: PageProps<"/estacion/[id]">) 
 					</Link>{" "}
 					<Link href={`/?${new URLSearchParams({ a: stop.name, d: stopPlace(stop) })}`} prefetch={false}>
 						Llegar aquí
-					</Link>
+					</Link>{" "}
+					<a href={googleMapsPlace(stop)} target="_blank" rel="noreferrer">
+						Google Maps
+					</a>
 				</p>
 			</header>
 			<div className="results">

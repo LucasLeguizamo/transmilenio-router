@@ -304,6 +304,9 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 								</li>
 							))}
 						</ul>
+						<p>
+							<Link href="/mapa">Ver el mapa de rutas y estaciones</Link>
+						</p>
 					</section>
 				)}
 			</div>
@@ -330,6 +333,7 @@ export function Footer() {
 				(ODbL).
 			</p>
 			<nav aria-label="Más">
+				<Link href="/mapa">Mapa</Link>
 				<Link href="/rutas">Rutas</Link>
 				<Link href="/estaciones">Estaciones</Link>
 				<Link href="/agentes">Para agentes</Link>
