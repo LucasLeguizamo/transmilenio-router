@@ -69,6 +69,7 @@ test("corners missing from the map are placed by their neighbors, and \"Sur\" is
 		["Avenida Caracas con calle 63", 4.6494, -74.0655], ["Av Caracas con calle 45", 4.6325, -74.0676], ["Carrera 14 # 63-20", 4.6496, -74.065],
 		["NQS con calle 26", 4.6275, -74.081], ["Av 68 con calle 26", 4.6563, -74.1045], ["la septima con 72", 4.6548, -74.0555], ["Autonorte con 127", 4.7085, -74.0535],
 		["Carrera 7 con calle 114", 4.6925, -74.0335], ["Boyaca con calle 47", 4.6685, -74.1095], ["Primero de mayo con Boyaca", 4.6195, -74.1405], ["Av 26 con 68", 4.6563, -74.1045],
+		["Carrera 14 con Calle 63 Sur", 4.5345, -74.1201], ["Carrera 14 con Calle 75 Sur", 4.5146, -74.1161], ["Caracas con calle 86 sur", 4.5064, -74.1143], ["Av Caracas con calle 56 sur", 4.5439, -74.1206], ["Avenida las Americas con Boyaca", 4.6303, -74.1365],
 	];
 	for (const [query, lat, lon] of corners) {
 		const { place } = places.resolve(query);

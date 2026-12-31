@@ -143,6 +143,7 @@ const list = [...corners].flatMap(([c, row]) => [...row].map(([k, points]) => ({
 const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1];
 let dropped = 0;
 for (const corner of list) {
+	if (corner.side.includes("S")) continue; // named in full; Usme and Ciudad Bolívar do repeat numbers
 	const near = list.filter((o) => o !== corner && o.side === corner.side && Math.abs(o.cn - corner.cn) <= 8 && Math.abs(o.kn - corner.kn) <= 8);
 	if (near.length < 5 || metersBetween(corner.point, [median(near.map((o) => o.point[0])), median(near.map((o) => o.point[1]))]) <= 1800) continue;
 	corners.get(corner.c)!.delete(corner.k);

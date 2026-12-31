@@ -20,7 +20,7 @@ flowchart LR
 | `network.json` | 2.5 MB | 8,327 stops, 1,045 routes and 1,299 patterns with the departures of 154,853 trips |
 | `shapes.json` | 1.0 MB | Street geometry of each pattern, read on first use |
 | `places.json` | 0.4 MB | 4,162 places and the limits of 20 localities |
-| `streets.json` | 0.5 MB | 43,840 street corners, read on the first address |
+| `streets.json` | 0.5 MB | 44,681 street corners, read on the first address |
 
 Rebuild them with `pnpm --filter transmilenio data`. It downloads about 100 MB. [`update-data.yml`](../.github/workflows/update-data.yml) does it every Monday and opens a pull request; it fails if the feed is broken or 30% smaller.
 

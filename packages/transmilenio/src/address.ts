@@ -31,6 +31,8 @@ export function streetName(key: string): string {
 const CALLES = new Set(["13", "26", "53", "63", "72", "80", "100", "116", "127", "134", "147", "170"]);
 /** Names people use that the map does not have. */
 const SPOKEN: [name: string, key: string][] = [["septima", "k7"], ["decima", "k10"], ["autonorte", "k45"], ["autopista norte", "k45"], ["avenida jimenez", "c13"], ["jimenez", "c13"]];
+/** People say "la Caracas" and "las Américas". */
+const ARTICLE = /^avenida (de )?(la |el |los |las )?/;
 /** Two crossings further apart than this say little about what is between them. */
 const MAX_GAP_M = 1500;
 
@@ -55,7 +57,7 @@ export class AddressBook {
 		}
 		// People also say "la Caracas" or "Boyacá" with no "avenida".
 		this.aliases = [...Object.entries(data.aliases), ...Object.keys(data.grid).filter((k) => k.startsWith("@")).map((k): [string, string] => [canon(k.slice(1)), k])]
-			.flatMap(([name, key]): [string, string][] => [[name, key], [name.replace(/^avenida (de )?(la |el |los |las )?/, ""), key]])
+			.flatMap(([name, key]): [string, string][] => [[name, key], [name.replace(ARTICLE, ""), key]])
 			.concat(SPOKEN)
 			.filter(([name]) => name.length > 2)
 			.sort((a, b) => b[0].length - a[0].length);
@@ -118,8 +120,11 @@ export class AddressBook {
 		const avenue = /^(?:avenida|avda|av)\.?\s*(\d{1,3})/.exec(text);
 		if (avenue) return { number: avenue[1], rest: text.slice(avenue[0].length) };
 		const plain = text.replace(/^(la |el )/, "").replace(/^(avda|av)\b\.?/, "avenida").replace(/^aut\b\.?/, "autopista");
-		const alias = this.aliases.find(([name]) => plain.startsWith(name) && !/^[a-z0-9]/.test(plain.slice(name.length)));
-		return alias && { key: alias[1], rest: plain.slice(alias[0].length) };
+		for (const name of [plain, plain.replace(ARTICLE, "")]) {
+			const alias = this.aliases.find(([known]) => name.startsWith(known) && !/^[a-z0-9]/.test(name.slice(known.length)));
+			if (alias) return { key: alias[1], rest: name.slice(alias[0].length) };
+		}
+		return undefined;
 	}
 
 	/** Where a street meets another, from the crossings we know along the first one. */
