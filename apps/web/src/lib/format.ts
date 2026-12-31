@@ -29,6 +29,7 @@ export const LABEL: Record<TripOption["label"], string> = {
 	fastest: "La más rápida",
 	fewest_transfers: "Menos transbordos",
 	least_walking: "La que menos camina",
+	alternative: "Otra opción",
 };
 
 /** "17:05" to "5:05 p. m.". GTFS hours can pass 24 after midnight. */
@@ -64,6 +65,10 @@ export function metersBetween(a: { lat: number; lon: number }, b: { lat: number;
 }
 
 export const rides = (o: TripOption) => o.legs.filter((l): l is RideLeg => l.type === "ride");
+
+/** `StopRef` has the bare GTFS id. Everything that takes a place wants "stop:<id>". */
+export const stopPlace = (s: { id: string }) => `stop:${s.id}`;
+export const stopHref = (s: { id: string }) => `/estacion/${encodeURIComponent(s.id)}`;
 
 /** Link to the same trip with one end replaced by the reading the rider meant. */
 export function tripHref(from: Pick<Place, "id" | "name">, to: Pick<Place, "id" | "name">, when?: { date: string; time: string }): string {

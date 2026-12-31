@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Arrival, Freshness, RideLeg, Vehicle } from "transmilenio";
+import { stopPlace } from "@/lib/format";
 
 export const POLL_MS = 18_000;
 
@@ -57,7 +58,7 @@ export function useLive(legs: RideLeg[]): Live | null {
 		async (signal) => {
 			const [fleet, ...boards] = await Promise.all([
 				get<{ vehicles: Vehicle[]; realtime: Freshness }>("vehicles", { routes: [...new Set(legs.map((l) => l.routeId))].join(",") }, signal),
-				...legs.map((l) => get<{ arrivals: Arrival[] }>("arrivals", { stop: l.board.id, route: l.routeId, limit: "4" }, signal)),
+				...legs.map((l) => get<{ arrivals: Arrival[] }>("arrivals", { stop: stopPlace(l.board), route: l.routeId, limit: "4" }, signal)),
 			]);
 			return { ...fleet, arrivals: Object.fromEntries(legs.map((l, i) => [legKey(l), boards[i].arrivals])) };
 		},

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Arrival, Freshness, RideLeg, StopRef, TripOption, TripPlan, WalkLeg } from "transmilenio";
-import { clock, day, distance, duration, LABEL, metersBetween, rides, routePaint, SYSTEM, today, transfers } from "@/lib/format";
+import { clock, day, distance, duration, LABEL, metersBetween, rides, routePaint, stopHref, SYSTEM, today, transfers } from "@/lib/format";
 import { Icon } from "./Icon";
 import { DataTime, NextBuses, Plate } from "./signs";
 import { legKey, type Live } from "./useLive";
@@ -12,7 +12,8 @@ function liveLeg(leg: RideLeg, plan: TripPlan, live: Live | null): { arrivals: A
 	if (!live) return { arrivals: leg.live ?? [], realtime: plan.realtime };
 	const polled = live.arrivals[legKey(leg)] ?? leg.live?.filter((a) => a.basis === "scheduled") ?? [];
 	// The board lists every bus: keep the ones the rider can still catch, as the plan does.
-	const ready = Date.parse(`${plan.date}T${leg.departs.padStart(5, "0")}:00-05:00`) - (leg.waitMin + 1) * 60_000 || 0;
+	let ready = Date.parse(`${plan.date}T${leg.departs}:00-05:00`) - (leg.waitMin + 1) * 60_000;
+	if (ready < Date.now() - 12 * 3_600_000) ready += 24 * 3_600_000; // boards after midnight
 	const arrivals = polled.filter((a) => Date.parse(a.at) >= ready);
 	const bus = live.vehicles.find((v) => v.id === arrivals.find((a) => a.basis === "live")?.vehicleId);
 	return { arrivals, realtime: live.realtime, away: bus && metersBetween(bus, leg.board) };
@@ -47,7 +48,7 @@ function Ride({ leg, plan, live }: { leg: RideLeg; plan: TripPlan; live: Live | 
 			<div className="stop-row">
 				<div>
 					<p className="stop-name">
-						<a href={`/estacion/${encodeURIComponent(leg.board.id)}`}>{leg.board.name}</a>
+						<a href={stopHref(leg.board)}>{leg.board.name}</a>
 					</p>
 					<p className="muted">
 						{SYSTEM[leg.system]}
@@ -163,7 +164,7 @@ export function Trip({ plan, selected, onSelect, live }: Props) {
 								<span className="trip-total">{duration(o.durationMin)}</span>
 								<Chain option={o} />
 								<span className="trip-leave">
-									Sal a las <strong>{clock(o.departs)}</strong> y llegas a las {clock(o.arrives)}
+									{o.date && `${day(o.date)}: `}Sal a las <strong>{clock(o.departs)}</strong> y llegas a las {clock(o.arrives)}
 								</span>
 								<span className="muted trip-effort">
 									{rides(o).length ? `${transfers(o.transfers)} · ` : ""}

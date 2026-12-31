@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import type { Place, TripPlan } from "transmilenio";
 import { rides, tripHref } from "@/lib/format";
 import type { PageQuery } from "@/lib/schema";
@@ -27,6 +27,8 @@ const EXAMPLES = [
 ];
 
 const MINE = "Tu ubicación";
+/** Notices of the core that this page already tells in a better place: the question about the place and the line with the time of the data. */
+const SHOWN = /puede ser varios lugares|^No hay datos en vivo/;
 const NO_LIVE: never[] = [];
 
 export function Planner({ query, plan: serverPlan, error: serverError, today, now }: Props) {
@@ -58,6 +60,15 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 	const option = plan?.options[selected];
 	const legs = useMemo(() => (option ? rides(option).filter((l) => l.live) : []), [option]);
 	const live = useLive(legs);
+
+	// The form folds after a search. Take the keyboard and the screen reader to the answer.
+	const results = useRef<HTMLDivElement>(null);
+	const asked = useRef(false);
+	useEffect(() => {
+		if (!asked.current) return;
+		asked.current = false;
+		results.current?.focus({ preventScroll: true });
+	}, [plan, error]);
 	const lines = useMemo(() => option?.legs.map((l) => (l.type === "ride" ? { color: l.color, geometry: l.geometry, stops: l.stops } : { geometry: l.geometry })) ?? [], [option]);
 
 	/** Plans with the places in the request body, for the time in the form. */
@@ -81,6 +92,7 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 
 	function submit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
+		asked.current = true;
 		if ([from, to].some((end) => end.text === MINE && end.id)) return planPrivately(from.id || from.text, to.id || to.text);
 		const data = new FormData(e.currentTarget);
 		if (data.get("salida") !== "hora") for (const k of ["salida", "fecha", "hora"]) data.delete(k);
@@ -116,10 +128,10 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 		plan && places.length > 0 && (
 			<div className="meant">
 				<p>
-					{end === "origin" ? "Sales de" : "Vas a"} <strong>{plan[end].name}</strong> <span className="muted">({plan[end].detail})</span>. ¿Quisiste decir…?
+					{end === "origin" ? "Desde" : "Hasta"}, <strong>¿quisiste decir…?</strong>
 				</p>
 				<ul>
-					{places.slice(0, 4).map((p) => {
+					{places.slice(0, 6).map((p) => {
 						const when = query.salida === "hora" ? { date: plan.date, time: plan.time } : undefined;
 						const href = end === "origin" ? tripHref(p, plan.destination, when) : tripHref(plan.origin, p, when);
 						const className = "choice";
@@ -176,10 +188,12 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 						<span>
 							<span className="sr">Viaje de </span>
 							{plan?.origin.name}
+							<small>{plan?.origin.detail}</small>
 						</span>
 						<span>
 							<span className="sr"> a </span>
 							{plan?.destination.name}
+							<small>{plan?.destination.detail}</small>
 						</span>
 					</span>
 					<span className="change">Cambiar</span>
@@ -238,7 +252,7 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 				</p>
 			</section>
 
-			<div className={`results${pending ? " results-pending" : ""}`} aria-busy={pending}>
+			<div ref={results} tabIndex={-1} className={`results${pending ? " results-pending" : ""}`} aria-busy={pending}>
 				{error && (
 					<div className="empty" role="alert">
 						<h2>No pudimos armar el viaje</h2>
@@ -249,7 +263,7 @@ export function Planner({ query, plan: serverPlan, error: serverError, today, no
 					<section aria-label="Opciones de viaje">
 						{meant("origin", plan.originAlternatives)}
 						{meant("destination", plan.destinationAlternatives)}
-						{plan.notices.map((n) => (
+						{plan.notices.filter((n) => !SHOWN.test(n)).map((n) => (
 							<p className="notice" key={n}>
 								<Icon name="alert" />
 								{n}

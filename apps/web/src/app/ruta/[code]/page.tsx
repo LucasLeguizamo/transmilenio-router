@@ -5,7 +5,7 @@ import { cache } from "react";
 import type { Freshness, Vehicle } from "transmilenio";
 import { Footer } from "@/components/Planner";
 import { RouteLive } from "@/components/RouteLive";
-import { tm } from "@/lib/core";
+import { fleet, tm } from "@/lib/core";
 import { routePaint, SYSTEM } from "@/lib/format";
 import { publicError } from "@/lib/http";
 
@@ -27,14 +27,15 @@ export async function generateMetadata({ params }: PageProps<"/ruta/[code]">): P
 
 export default async function RoutePage({ params }: PageProps<"/ruta/[code]">) {
 	const r = await load((await params).code);
-	const fleet = await tm.vehicles({ route: r.routeId }).catch((): { vehicles: Vehicle[]; realtime: Freshness } => ({ vehicles: [], realtime: { status: "unavailable" } }));
+	const ids = [...new Set([r.routeId, ...r.directions.map((d) => d.routeId)])].slice(0, 6);
+	const buses = await fleet(ids).catch((): { vehicles: Vehicle[]; realtime: Freshness } => ({ vehicles: [], realtime: { status: "unavailable" } }));
 	const { bg, ink } = routePaint(r.color);
 	return (
 		<RouteLive
-			routeId={r.routeId}
+			routeIds={ids.join(",")}
 			color={r.color}
 			directions={r.directions}
-			{...fleet}
+			{...buses}
 			head={
 				<header className="sign">
 					<Link className="back" href="/">

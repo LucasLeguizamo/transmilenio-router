@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 import type { Freshness, LonLat, StopRef, Vehicle } from "transmilenio";
+import { stopHref } from "@/lib/format";
 import { Stage } from "./Stage";
 import { DataTime } from "./signs";
 import { usePoll } from "./useLive";
 
 interface Props {
-	routeId: string;
+	/** Ids of every direction, joined by commas. */
+	routeIds: string;
 	color: string;
 	directions: { headsign: string; stops: StopRef[]; geometry: LonLat[] }[];
 	realtime: Freshness;
@@ -18,13 +20,13 @@ interface Props {
 
 type Fleet = { vehicles: Vehicle[]; realtime: Freshness };
 
-export function RouteLive({ routeId, color, directions, head, foot, ...initial }: Props) {
+export function RouteLive({ routeIds, color, directions, head, foot, ...initial }: Props) {
 	const [way, setWay] = useState(0);
 	const fleet =
 		usePoll<Fleet>(
-			routeId,
+			routeIds,
 			async (signal) => {
-				const res = await fetch(`/api/v1/vehicles?${new URLSearchParams({ routes: routeId })}`, { signal });
+				const res = await fetch(`/api/v1/vehicles?${new URLSearchParams({ routes: routeIds })}`, { signal });
 				if (!res.ok) throw new Error(String(res.status));
 				return res.json() as Promise<Fleet>;
 			},
@@ -51,7 +53,7 @@ export function RouteLive({ routeId, color, directions, head, foot, ...initial }
 						<ol className="route-stops">
 							{d.stops.map((s, k) => (
 								<li key={`${s.id}-${k}`}>
-									<a href={`/estacion/${encodeURIComponent(s.id)}`}>{s.name}</a>
+									<a href={stopHref(s)}>{s.name}</a>
 								</li>
 							))}
 						</ol>

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-	transpilePackages: ["transmilenio"],
+	// The core reads its data files at run time: ship them with the server.
+	outputFileTracingIncludes: { "/*": ["../../packages/transmilenio/data/*.json"] },
 	agentRules: false,
 	poweredByHeader: false,
 	headers: async () => [

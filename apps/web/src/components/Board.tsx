@@ -13,7 +13,7 @@ export function Board({ stopId, initial, colors }: { stopId: string; initial: Da
 	const polled = usePoll<Data>(
 		stopId,
 		async (signal) => {
-			const res = await fetch(`/api/v1/arrivals?${new URLSearchParams({ stop: stopId, limit: "20" })}`, { signal });
+			const res = await fetch(`/api/v1/arrivals?${new URLSearchParams({ stop: `stop:${stopId}`, limit: "20" })}`, { signal });
 			if (!res.ok) throw new Error(String(res.status));
 			return res.json() as Promise<Data>;
 		},

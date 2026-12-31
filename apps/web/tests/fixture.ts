@@ -25,14 +25,14 @@ export const options: TripOption[] = [
 				"color": "#0000ff",
 				"headsign": "P. Aeropuerto E-Somos",
 				"board": {
-					"id": "stop:56827",
+					"id": "56827",
 					"name": "Br. San Felipe",
 					"code": "002A00_TM",
 					"lat": 4.662358,
 					"lon": -74.066031
 				},
 				"alight": {
-					"id": "stop:56964",
+					"id": "56964",
 					"name": "Sede Comunal 11 de Noviembre",
 					"code": "095A00_TM",
 					"lat": 4.666449,
@@ -44,28 +44,28 @@ export const options: TripOption[] = [
 				"waitMin": 0,
 				"stops": [
 					{
-						"id": "stop:56827",
+						"id": "56827",
 						"name": "Br. San Felipe",
 						"code": "002A00_TM",
 						"lat": 4.662358,
 						"lon": -74.066031
 					},
 					{
-						"id": "stop:56924",
+						"id": "56924",
 						"name": "Iglesia Siervas de María",
 						"code": "051A00_TM",
 						"lat": 4.664192,
 						"lon": -74.068546
 					},
 					{
-						"id": "stop:56829",
+						"id": "56829",
 						"name": "Br. Los Alcázares Norte",
 						"code": "004A00_TM",
 						"lat": 4.665505,
 						"lon": -74.070266
 					},
 					{
-						"id": "stop:56964",
+						"id": "56964",
 						"name": "Sede Comunal 11 de Noviembre",
 						"code": "095A00_TM",
 						"lat": 4.666449,
@@ -118,7 +118,7 @@ export const options: TripOption[] = [
 				"color": "#ff0000",
 				"headsign": "Terminal",
 				"board": {
-					"id": "stop:7103",
+					"id": "7103",
 					"name": "Avenida Chile",
 					"code": "E003",
 					"lat": 4.666235,
@@ -127,7 +127,7 @@ export const options: TripOption[] = [
 					"door": "4 ó 6"
 				},
 				"alight": {
-					"id": "stop:2001",
+					"id": "2001",
 					"name": "Calle 187",
 					"code": "Calle 187 B - 4 ó 6",
 					"lat": 4.763329,
@@ -139,7 +139,7 @@ export const options: TripOption[] = [
 				"waitMin": 5,
 				"stops": [
 					{
-						"id": "stop:7103",
+						"id": "7103",
 						"name": "Avenida Chile",
 						"code": "E003",
 						"lat": 4.666235,
@@ -148,35 +148,35 @@ export const options: TripOption[] = [
 						"door": "4 ó 6"
 					},
 					{
-						"id": "stop:2204",
+						"id": "2204",
 						"name": "Pepe Sierra - Utel Universidad",
 						"code": "B093",
 						"lat": 4.697922,
 						"lon": -74.055294
 					},
 					{
-						"id": "stop:2200",
+						"id": "2200",
 						"name": "Alcalá - Colegio S. Tomás Dominicos",
 						"code": "B012",
 						"lat": 4.721906,
 						"lon": -74.051304
 					},
 					{
-						"id": "stop:2103",
+						"id": "2103",
 						"name": "Mazurén",
 						"code": "B086",
 						"lat": 4.734051,
 						"lon": -74.049295
 					},
 					{
-						"id": "stop:2101",
+						"id": "2101",
 						"name": "Toberín",
 						"code": "B113",
 						"lat": 4.746413,
 						"lon": -74.047195
 					},
 					{
-						"id": "stop:2001",
+						"id": "2001",
 						"name": "Calle 187",
 						"code": "Calle 187 B - 4 ó 6",
 						"lat": 4.763329,
@@ -249,14 +249,14 @@ export const options: TripOption[] = [
 				"color": "#0000ff",
 				"headsign": "Br. Bilbao II Sector",
 				"board": {
-					"id": "stop:56827",
+					"id": "56827",
 					"name": "Br. San Felipe",
 					"code": "002A00_TM",
 					"lat": 4.662358,
 					"lon": -74.066031
 				},
 				"alight": {
-					"id": "stop:56964",
+					"id": "56964",
 					"name": "Sede Comunal 11 de Noviembre",
 					"code": "095A00_TM",
 					"lat": 4.666449,
@@ -268,28 +268,28 @@ export const options: TripOption[] = [
 				"waitMin": 0,
 				"stops": [
 					{
-						"id": "stop:56827",
+						"id": "56827",
 						"name": "Br. San Felipe",
 						"code": "002A00_TM",
 						"lat": 4.662358,
 						"lon": -74.066031
 					},
 					{
-						"id": "stop:56924",
+						"id": "56924",
 						"name": "Iglesia Siervas de María",
 						"code": "051A00_TM",
 						"lat": 4.664192,
 						"lon": -74.068546
 					},
 					{
-						"id": "stop:56829",
+						"id": "56829",
 						"name": "Br. Los Alcázares Norte",
 						"code": "004A00_TM",
 						"lat": 4.665505,
 						"lon": -74.070266
 					},
 					{
-						"id": "stop:56964",
+						"id": "56964",
 						"name": "Sede Comunal 11 de Noviembre",
 						"code": "095A00_TM",
 						"lat": 4.666449,
@@ -342,7 +342,7 @@ export const options: TripOption[] = [
 				"color": "#ff0000",
 				"headsign": "Terminal",
 				"board": {
-					"id": "stop:7103",
+					"id": "7103",
 					"name": "Avenida Chile",
 					"code": "E003",
 					"lat": 4.666235,
@@ -351,7 +351,7 @@ export const options: TripOption[] = [
 					"door": "4 ó 6"
 				},
 				"alight": {
-					"id": "stop:2001",
+					"id": "2001",
 					"name": "Calle 187",
 					"code": "Calle 187 B - 4 ó 6",
 					"lat": 4.763329,
@@ -363,7 +363,7 @@ export const options: TripOption[] = [
 				"waitMin": 5,
 				"stops": [
 					{
-						"id": "stop:7103",
+						"id": "7103",
 						"name": "Avenida Chile",
 						"code": "E003",
 						"lat": 4.666235,
@@ -372,35 +372,35 @@ export const options: TripOption[] = [
 						"door": "4 ó 6"
 					},
 					{
-						"id": "stop:2204",
+						"id": "2204",
 						"name": "Pepe Sierra - Utel Universidad",
 						"code": "B093",
 						"lat": 4.697922,
 						"lon": -74.055294
 					},
 					{
-						"id": "stop:2200",
+						"id": "2200",
 						"name": "Alcalá - Colegio S. Tomás Dominicos",
 						"code": "B012",
 						"lat": 4.721906,
 						"lon": -74.051304
 					},
 					{
-						"id": "stop:2103",
+						"id": "2103",
 						"name": "Mazurén",
 						"code": "B086",
 						"lat": 4.734051,
 						"lon": -74.049295
 					},
 					{
-						"id": "stop:2101",
+						"id": "2101",
 						"name": "Toberín",
 						"code": "B113",
 						"lat": 4.746413,
 						"lon": -74.047195
 					},
 					{
-						"id": "stop:2001",
+						"id": "2001",
 						"name": "Calle 187",
 						"code": "Calle 187 B - 4 ó 6",
 						"lat": 4.763329,
@@ -475,8 +475,8 @@ function next(leg: RideLeg): Arrival[] {
 	];
 }
 
-export function createFixture() {
-	const tm: Transmilenio = {
+export function createFixture(): Transmilenio {
+	return {
 		searchPlaces: async (q, limit = 8) => places.filter((p) => norm(p.name + p.detail).includes(norm(q)) || norm(q).includes(norm(p.name).slice(0, 8))).slice(0, limit),
 		planTrip: async (req) => {
 			const downtown = req.destination === "poi:3";
@@ -495,8 +495,8 @@ export function createFixture() {
 			};
 		},
 		arrivals: async (stop, opts) => {
-			const leg = rides.find((l) => l.board.id === stop) ?? rides[1];
-			return { stop: leg.board, arrivals: next(leg).slice(0, opts?.limit), realtime: live() };
+			const leg = rides.find((l) => `stop:${l.board.id}` === stop) ?? rides[1];
+			return { alternatives: [], stop: leg.board, arrivals: next(leg).slice(0, opts?.limit), realtime: live() };
 		},
 		vehicles: async () => ({
 			realtime: live(),
@@ -511,12 +511,12 @@ export function createFixture() {
 		route: async (code) => {
 			const l = rides.find((r) => r.route === code || r.routeId === code);
 			if (!l) throw new Error("not found");
-			return { routeId: l.routeId, route: l.route, name: l.routeName, system: l.system, color: l.color, directions: [{ headsign: l.headsign, stops: l.stops, geometry: l.geometry }] };
+			return { routeId: l.routeId, route: l.route, name: l.routeName, system: l.system, color: l.color, directions: [{ routeId: l.routeId, headsign: l.headsign, stops: l.stops, geometry: l.geometry }] };
 		},
+		network: async () => ({
+			stations: [calle187],
+			routes: rides.map(({ routeId, route, routeName, system, color }) => ({ routeId, route, name: routeName, system, color })),
+			feed: "GTFS_20261025.zip",
+		}),
 	};
-	const network = async () => ({
-		stations: [calle187],
-		routes: rides.map(({ routeId, route, routeName, system, color }) => ({ routeId, route, name: routeName, system, color })),
-	});
-	return { ...tm, network };
 }

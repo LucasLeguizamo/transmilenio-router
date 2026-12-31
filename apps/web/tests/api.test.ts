@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type { Transmilenio } from "transmilenio";
 import { createFixture } from "./fixture";
 
-const tm = createFixture();
-vi.mock("@/lib/core", () => ({ tm }));
+const tm = vi.hoisted(() => ({}) as Transmilenio);
+Object.assign(tm, createFixture());
+vi.mock("transmilenio", () => ({ createTransmilenio: () => tm }));
 
 const trips = await import("@/app/api/v1/trips/route");
 const arrivals = await import("@/app/api/v1/arrivals/route");

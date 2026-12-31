@@ -63,11 +63,16 @@ function busElement(v: Vehicle) {
 	return el;
 }
 
+const turn = (a: LonLat, b: LonLat) => (Math.atan2((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 180) / Math.PI;
+/** About 15 m. Less than that is GPS noise, not a direction. */
+const MOVED_DEG = 0.00014;
+
 interface Bus {
 	marker: Marker;
 	from: LonLat;
 	to: LonLat;
 	since: number;
+	bearing?: number;
 }
 
 export default function TripMap({ lines, from, to, vehicles }: Props) {
@@ -157,18 +162,22 @@ export default function TripMap({ lines, from, to, vehicles }: Props) {
 		}
 		for (const v of vehicles) {
 			let bus = buses.get(v.id);
+			// The feed rarely has a bearing: the arrow comes from where the bus was in the last report.
+			let bearing = v.bearing;
 			const to: LonLat = [v.lon, v.lat];
 			if (!bus) {
 				bus = { marker: new Marker({ element: busElement(v) }).setLngLat(to).addTo(map), from: to, to, since: now };
 				buses.set(v.id, bus);
 			} else {
 				const here = bus.marker.getLngLat();
+				if (Math.hypot(to[0] - bus.to[0], to[1] - bus.to[1]) > MOVED_DEG) bus.bearing = turn(bus.to, to);
+				bearing ??= bus.bearing;
 				Object.assign(bus, { from: [here.lng, here.lat], to, since: now });
 			}
 			const el = bus.marker.getElement();
 			el.setAttribute("aria-label", `Bus ${v.route}${v.headsign ? ` hacia ${v.headsign}` : ""}`);
-			el.style.setProperty("--turn", `${v.bearing ?? 0}deg`);
-			el.classList.toggle("bus-still", v.bearing === undefined);
+			el.style.setProperty("--turn", `${bearing ?? 0}deg`);
+			el.classList.toggle("bus-still", bearing === undefined);
 			if (calm) bus.marker.setLngLat(to);
 		}
 		if (calm) return;

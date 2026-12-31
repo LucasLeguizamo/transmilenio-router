@@ -6,12 +6,14 @@ import { Board } from "@/components/Board";
 import { Footer } from "@/components/Planner";
 import { Stage } from "@/components/Stage";
 import { tm } from "@/lib/core";
+import { stopHref, stopPlace } from "@/lib/format";
 import { publicError } from "@/lib/http";
 
 const load = cache(async (param: string) => {
+	const id = decodeURIComponent(param).slice(0, 40);
 	try {
-		const data = await tm.arrivals(decodeURIComponent(param).slice(0, 120), { limit: 20 });
-		const { alerts } = await tm.alerts({ stop: data.stop.id }).catch(() => ({ alerts: [] }));
+		const data = await tm.arrivals(stopPlace({ id }), { limit: 20 });
+		const { alerts } = await tm.alerts({ stop: stopPlace(data.stop) }).catch(() => ({ alerts: [] }));
 		const ids = [...new Set(data.arrivals.map((a) => a.routeId))];
 		const routes = await Promise.all(ids.map((id) => tm.route(id).catch(() => null)));
 		return { ...data, alerts: alerts.slice(0, 5), colors: Object.fromEntries(routes.flatMap((r) => (r ? [[r.routeId, r.color]] : []))) };
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/estacion/[id]">):
 	const { stop } = await load((await params).id);
 	const title = `${stop.name}: próximos buses en vivo`;
 	const description = `Qué buses pasan ahora por ${stop.name} en Bogotá y en cuántos minutos llegan.`;
-	return { title, description, alternates: { canonical: `/estacion/${encodeURIComponent(stop.id)}` }, openGraph: { title, description } };
+	return { title, description, alternates: { canonical: stopHref(stop) }, openGraph: { title, description } };
 }
 
 export default async function StopPage({ params }: PageProps<"/estacion/[id]">) {
@@ -38,10 +40,10 @@ export default async function StopPage({ params }: PageProps<"/estacion/[id]">) 
 				</Link>
 				<h1>{stop.name}</h1>
 				<p>
-					<Link href={`/?${new URLSearchParams({ de: stop.name, o: stop.id })}`} prefetch={false}>
+					<Link href={`/?${new URLSearchParams({ de: stop.name, o: stopPlace(stop) })}`} prefetch={false}>
 						Salir de aquí
 					</Link>{" "}
-					<Link href={`/?${new URLSearchParams({ a: stop.name, d: stop.id })}`} prefetch={false}>
+					<Link href={`/?${new URLSearchParams({ a: stop.name, d: stopPlace(stop) })}`} prefetch={false}>
 						Llegar aquí
 					</Link>
 				</p>
