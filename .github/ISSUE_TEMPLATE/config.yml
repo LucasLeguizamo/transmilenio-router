@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Seguridad · Security
+    url: https://github.com/LucasLeguizamo/transmilenio-router/security/advisories/new
+    about: Reporta una vulnerabilidad en privado. Report a vulnerability in private.

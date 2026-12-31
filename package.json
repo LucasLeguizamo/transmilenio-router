@@ -1,0 +1,16 @@
+{
+	"name": "transmilenio-router",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"packageManager": "pnpm@10.33.0",
+	"engines": { "node": ">=22" },
+	"scripts": {
+		"prepare": "pnpm --filter transmilenio build",
+		"dev": "pnpm --filter @transmilenio/web dev",
+		"build": "pnpm -r --if-present build",
+		"lint": "pnpm -r --if-present lint",
+		"typecheck": "pnpm -r --if-present typecheck",
+		"test": "pnpm -r --if-present test"
+	}
+}

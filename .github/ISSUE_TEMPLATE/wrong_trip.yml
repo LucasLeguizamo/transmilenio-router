@@ -1,0 +1,16 @@
+name: Lugar o viaje equivocado · Wrong place or trip
+description: Te llevó al lugar que no era, faltó una ruta obvia o la hora no fue la real.
+labels: [bug]
+body:
+  - type: input
+    id: request
+    attributes: { label: "¿Qué escribiste? · What did you type?", placeholder: "San Felipe → Centro Comercial Santa Fe, lunes 7:30" }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: "¿Qué esperabas? · What did you expect?" }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: "¿Qué respondió? · What did it answer?", description: "Si puedes, pega la salida con --json. No pongas la dirección de tu casa: este reporte es público." }
+    validations: { required: true }

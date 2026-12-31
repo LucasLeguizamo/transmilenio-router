@@ -1,0 +1,15 @@
+name: Error · Bug
+description: Algo falla, se ve mal o no abre.
+labels: [bug]
+body:
+  - type: dropdown
+    id: surface
+    attributes: { label: "¿Dónde? · Where?", options: [Web, MCP, "Terminal (CLI)", "Librería · Library", API] }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: "Qué hiciste y qué pasó · Steps and result" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: "Versión y entorno · Version and environment", placeholder: "transmilenio 0.1.0, Node 24, Claude Desktop, macOS" }

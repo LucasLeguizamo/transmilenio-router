@@ -1,0 +1,15 @@
+{
+	"permissions": {
+		"allow": [
+			"Bash(pnpm install --frozen-lockfile)",
+			"Bash(pnpm lint)",
+			"Bash(pnpm typecheck)",
+			"Bash(pnpm test)",
+			"Bash(pnpm build)",
+			"Bash(git status:*)",
+			"Bash(git diff:*)",
+			"Bash(git log:*)"
+		],
+		"deny": ["Bash(npm publish:*)", "Bash(pnpm publish:*)"]
+	}
+}
