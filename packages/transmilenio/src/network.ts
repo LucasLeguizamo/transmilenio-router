@@ -147,6 +147,7 @@ export class Network {
 		data.patterns.forEach((p, i) => {
 			const route = this.routes[p.r];
 			route.patterns.push(i);
+			for (const h of p.h ?? []) if (h[1] === route.code[0] + route.code) h[1] = route.code; // the feed has "EE25" for E25
 			for (const [, sign] of p.h ?? []) if (!route.codes.includes(sign)) route.codes.push(sign);
 			p.s.forEach((s, position) => { this.stops[s].at.push([i, position]); });
 		});

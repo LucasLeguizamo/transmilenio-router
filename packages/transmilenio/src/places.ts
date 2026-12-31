@@ -137,7 +137,7 @@ export class Places {
 				const place = this.stopPlace(middle);
 				const barrio = /^(br|barrio|urb)\b/i.test(place.name);
 				const where = this.locality(place);
-				const count = cluster.length > 1 ? `${cluster.length} paraderos` : `paradero ${stops[middle].code ?? ""}`.trim();
+				const count = cluster.length > 1 ? `${cluster.length} paraderos` : stops[middle].code && `paradero ${stops[middle].code}`;
 				this.add({ ...place, kind: barrio ? "neighborhood" : "stop", detail: [barrio ? "Barrio" : "Paradero", where, count].filter(Boolean).join(" · ") }, barrio ? "neighborhood" : "stop", [place.name]);
 			}
 	}
@@ -217,7 +217,7 @@ export class Places {
 		const full = canon(text.replace(/,?\s*bogot[aá]\b.*$/i, "") || text);
 		const { core, kinds } = splitKind(full);
 		const tokens = full.split(" ").filter((t) => !FILLER.has(t));
-		const coreTokens = core.split(" ").filter((t) => !FILLER.has(t));
+		const coreTokens = core.split(" ").filter((t) => t && !FILLER.has(t));
 		if (!coreTokens.length) return [];
 		const out: Match[] = [];
 		for (const entry of this.entries) {

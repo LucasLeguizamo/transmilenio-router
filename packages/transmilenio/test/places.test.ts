@@ -53,7 +53,7 @@ test("coordinates and ids are places too", () => {
 
 test("unknown, empty and huge texts end fast with a clear error", () => {
 	const start = performance.now();
-	for (const text of ["zzqqxx", "", "   ", `${"a".repeat(50_000)}!`, "\u0000\u202e"]) assert.throws(() => places.resolve(text), { name: "TripError" }, text.slice(0, 20));
+	for (const text of ["zzqqxx", "", "   ", `${"a".repeat(50_000)}!`, "\u0000\u202e", "!!!", "¿?"]) assert.throws(() => places.resolve(text), { name: "TripError" }, text.slice(0, 20));
 	places.resolve("calle ".repeat(5000));
 	assert.ok(performance.now() - start < 1500);
 });
