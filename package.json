@@ -6,6 +6,7 @@
 	"packageManager": "pnpm@10.33.0",
 	"engines": { "node": ">=22" },
 	"scripts": {
+		"prepare": "pnpm --filter transmilenio build",
 		"dev": "pnpm --filter @transmilenio/web dev",
 		"build": "pnpm -r --if-present build",
 		"lint": "pnpm -r --if-present lint",
