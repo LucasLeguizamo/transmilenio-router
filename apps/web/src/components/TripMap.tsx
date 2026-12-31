@@ -115,11 +115,11 @@ export default function TripMap({ lines, from, to, vehicles }: Props) {
 			const source = map.getSource<GeoJSONSource>("trip");
 			if (source) return void source.setData(data);
 			const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-			const paper = dark ? "#0e1622" : "#ffffff";
+			const paper = dark ? "#000000" : "#ffffff";
 			map.addSource("trip", { type: "geojson", data });
 			const round = { "line-cap": "round", "line-join": "round" } as const;
-			map.addLayer({ id: "walk", type: "line", source: "trip", filter: ["==", ["get", "walk"], true], layout: round, paint: { "line-color": dark ? "#c3cddd" : "#33415a", "line-width": 4, "line-dasharray": [0.1, 2] } });
-			map.addLayer({ id: "ride-case", type: "line", source: "trip", filter: ["==", ["get", "walk"], false], layout: round, paint: { "line-color": dark ? "#dfe7f3" : paper, "line-width": dark ? 9 : 10 } });
+			map.addLayer({ id: "walk", type: "line", source: "trip", filter: ["==", ["get", "walk"], true], layout: round, paint: { "line-color": dark ? "#a1a1a1" : "#4d4d4d", "line-width": 4, "line-dasharray": [0.1, 2] } });
+			map.addLayer({ id: "ride-case", type: "line", source: "trip", filter: ["==", ["get", "walk"], false], layout: round, paint: { "line-color": dark ? "#ededed" : paper, "line-width": dark ? 9 : 10 } });
 			map.addLayer({ id: "ride", type: "line", source: "trip", filter: ["==", ["get", "walk"], false], layout: round, paint: { "line-color": ["get", "color"], "line-width": 6 } });
 			map.addLayer({
 				id: "stops", type: "circle", source: "trip", filter: ["==", ["get", "stop"], true],

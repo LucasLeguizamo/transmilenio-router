@@ -76,7 +76,7 @@ One core does the work and every surface shows the same answer. [The engine page
 | Schedules, stops, live buses | [TransMilenio S.A.](https://datosabiertos-transmilenio.hub.arcgis.com/) | CC-BY-SA-4.0 |
 | Places and streets | [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Map on the web | [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, OpenStreetMap | See each source |
-| Fonts on the web | Overpass and Doto | OFL 1.1 |
+| Fonts on the web | Geist Sans, Geist Mono and Geist Pixel | OFL 1.1 |
 
 [Croma](https://croma.run) is an optional paid fallback for live arrivals. Its data is not in this repository.
 

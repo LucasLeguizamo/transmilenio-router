@@ -3,10 +3,10 @@ import localFont from "next/font/local";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
-const overpass = localFont({ src: "./fonts/overpass-latin-wght-normal.woff2", weight: "100 900", variable: "--sans", display: "swap",
-	// Overpass kerns the space away after "·": the system font draws that one.
-	declarations: [{ prop: "unicode-range", value: "U+0-B6, U+B8-FFFF" }] });
-const doto = localFont({ src: "./fonts/doto-latin-wght-normal.woff2", weight: "100 900", variable: "--led-face", display: "swap", preload: false });
+const sans = localFont({ src: "./fonts/Geist-Variable.woff2", weight: "100 900", variable: "--sans", display: "swap" });
+const mono = localFont({ src: "./fonts/GeistMono-Variable.woff2", weight: "100 900", variable: "--mono", display: "swap", preload: false });
+/** Only for live times. */
+const pixel = localFont({ src: "./fonts/GeistPixel-Square.woff2", variable: "--live-face", display: "swap", preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
 	const title = "¿Qué bus me sirve? TransMilenio y SITP en vivo";
@@ -23,14 +23,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
 	viewportFit: "cover",
 	themeColor: [
-		{ media: "(prefers-color-scheme: light)", color: "#0a4a9c" },
-		{ media: "(prefers-color-scheme: dark)", color: "#0b1f3d" },
+		{ media: "(prefers-color-scheme: light)", color: "#ffffff" },
+		{ media: "(prefers-color-scheme: dark)", color: "#000000" },
 	],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
-		<html lang="es-CO" className={`${overpass.variable} ${doto.variable}`}>
+		<html lang="es-CO" className={`${sans.variable} ${mono.variable} ${pixel.variable}`}>
 			<body>
 				{children}
 				<noscript>

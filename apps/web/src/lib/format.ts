@@ -12,8 +12,8 @@ const luminance = (hex: string) => {
 /** Background and text of a route badge, always at 4.5:1 or better. Feed colors are untrusted text. */
 export function routePaint(color: string): { bg: string; ink: string } {
 	const hex = color.replace("#", "").toLowerCase();
-	const bg = PAINT[hex] ?? (/^[0-9a-f]{6}$/.test(hex) ? `#${hex}` : "#3b4657");
-	return { bg, ink: 1.05 / (luminance(bg) + 0.05) >= 4.5 ? "#ffffff" : "#0d1626" };
+	const bg = PAINT[hex] ?? (/^[0-9a-f]{6}$/.test(hex) ? `#${hex}` : "#4d4d4d");
+	return { bg, ink: 1.05 / (luminance(bg) + 0.05) >= 4.5 ? "#ffffff" : "#171717" };
 }
 
 export const SYSTEM: Record<System, string> = {

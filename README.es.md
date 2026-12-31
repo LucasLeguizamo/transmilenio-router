@@ -60,7 +60,7 @@ const plan = await createTransmilenio().planTrip({ origin: "San Felipe", destina
 | Horarios, paraderos y buses en vivo | [TransMilenio S.A.](https://datosabiertos-transmilenio.hub.arcgis.com/) | CC-BY-SA-4.0 |
 | Lugares y calles | [© colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Mapa de la web | [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, OpenStreetMap | La de cada fuente |
-| Tipografías de la web | Overpass y Doto | OFL 1.1 |
+| Tipografías de la web | Geist Sans, Geist Mono y Geist Pixel | OFL 1.1 |
 
 [Croma](https://croma.run) es un respaldo opcional y de pago para las llegadas en vivo. Sus datos no están en este repositorio.
 

@@ -14,7 +14,7 @@ export function Plate({ code, color, big }: { code: string; color: string; big?:
 
 const minutes = (min: number) => (min < 1 ? "Ya" : `${Math.round(min)} min`);
 
-/** Live times glow like the display on the front of the bus. Scheduled times are printed, and say so. */
+/** Live times are green, in Geist Pixel, like the display on the front of the bus. Scheduled times are plain text, and say so. */
 export function NextBuses({ arrivals, realtime }: { arrivals: Arrival[]; realtime: Freshness }) {
 	const live = arrivals.filter((a) => a.basis === "live").slice(0, 3);
 	const scheduled = arrivals.filter((a) => a.basis === "scheduled").slice(0, live.length ? 1 : 3);
