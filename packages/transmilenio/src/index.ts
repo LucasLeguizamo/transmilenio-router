@@ -354,7 +354,7 @@ export function createTransmilenio(options: TransmilenioOptions = {}): Transmile
 						realtime: answer.realtime,
 						vehicles: answer.vehicles.flatMap((v): Vehicle[] => {
 							const r = net.routeById(v.routeId);
-							return r && only!.has(r.id) && inside(v) ? [{ ...v, route: r.code, system: r.system, color: r.color, at: answer.realtime.at ?? isoBogota(now) }] : [];
+							return r && only!.has(r.id) && inside(v) ? [{ ...v, route: r.code, system: r.system, color: r.color, at: v.at ?? answer.realtime.at ?? isoBogota(now) }] : [];
 						}),
 					};
 			}

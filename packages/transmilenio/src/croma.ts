@@ -5,6 +5,8 @@ const TTL_MS = 60_000;
 const DAY_MS = 86_400_000;
 /** Croma reads the same official source: when it has no live data either, the next stop would cost the same for nothing. */
 const PAUSE_MS = 5 * 60_000;
+/** A bus silent for this long is not live, same as with the official feed. */
+const SILENT_MS = 5 * 60_000;
 
 export interface CromaOptions {
 	apiKey: string;
@@ -27,7 +29,8 @@ export interface CromaVehicle {
 	lon: number;
 	bearing?: number;
 	speedKmh?: number;
-	nextStopId?: string;
+	/** When the bus sent this position. */
+	at?: string;
 }
 
 type Json = Record<string, unknown>;
@@ -43,7 +46,8 @@ export class Croma {
 	private pausedUntil = 0;
 
 	constructor(options: CromaOptions) {
-		this.options = { maxCallsPerDay: 30, fetch: (...args) => globalThis.fetch(...args), now: Date.now, ...options };
+		const { apiKey, maxCallsPerDay = 30, fetch = (...args) => globalThis.fetch(...args), now = Date.now } = options;
+		this.options = { apiKey, maxCallsPerDay, fetch, now };
 	}
 
 	private post(path: string, body: Json): Promise<Json | undefined> {
@@ -108,7 +112,9 @@ export class Croma {
 		const vehicles = (data.vehicles as Json[]).flatMap((v): CromaVehicle[] => {
 			const [id, routeId, lat, lon] = [text(v.vehicle_id) ?? text(v.label), text(v.route_id), finite(v.latitude), finite(v.longitude)];
 			if (!id || !routeId || lat === undefined || lon === undefined) return [];
-			return [{ id, routeId, lat, lon, bearing: finite(v.bearing), speedKmh: finite(v.speed_kmh), nextStopId: text(v.next_stop_id) }];
+			const at = text(v.reported_at);
+			if (at && this.options.now() - Date.parse(at) > SILENT_MS) return [];
+			return [{ id, routeId, lat, lon, bearing: finite(v.bearing), speedKmh: finite(v.speed_kmh), at }];
 		});
 		return { vehicles, realtime: this.freshness(data) };
 	}

@@ -155,6 +155,20 @@ test("Croma is not paid again while it has no live data, and free answers do not
 	assert.equal(calls, 5);
 });
 
+test("Croma works with only a key, as the web and the CLI create it", async () => {
+	const fetch = (async (input: string | URL | Request) => {
+		if (!String(input).startsWith("https://api.croma.run/")) throw new Error("down");
+		return Response.json({ data: { live: true, arrivals: [] } });
+	}) as typeof globalThis.fetch;
+	assert.equal((await createTransmilenio({ fetch, cromaApiKey: "test" }).arrivals(`stop:${stop(9).id}`)).realtime.source, "croma");
+});
+
+test("Croma buses keep the time of their own position, and silent ones are dropped", async () => {
+	const row = (vehicle_id: string, seconds: number) => ({ vehicle_id, route_id: b16.id, latitude: 4.7, longitude: -74.05, reported_at: new Date((NOW - seconds) * 1000).toISOString() });
+	const croma = new Croma({ apiKey: "test", now: () => NOW * 1000, fetch: (async () => Response.json({ data: { live: true, vehicles: [row("fresh", 20), row("silent", 900)] } })) as typeof globalThis.fetch });
+	assert.deepEqual((await croma.vehicles("B16"))?.vehicles.map((v) => [v.id, v.at]), [["fresh", new Date((NOW - 20) * 1000).toISOString()]]);
+});
+
 test("a rejected Croma key is not tried again", async () => {
 	let calls = 0;
 	const croma = new Croma({ apiKey: "bad", now: () => NOW * 1000, fetch: (async () => { calls++; return new Response("{}", { status: 401 }); }) as typeof globalThis.fetch });
