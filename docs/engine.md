@@ -1,0 +1,59 @@
+# Engine
+
+```mermaid
+flowchart LR
+  GTFS[Daily GTFS zip] -->|build-network.ts| Index[network.json + shapes.json]
+  OSM[OpenStreetMap] -->|build-places.ts| Gazetteer[places.json + streets.json]
+  Index --> Router[RAPTOR router]
+  Gazetteer --> Places[Place search]
+  Places --> Router
+  RT[GTFS Realtime] --> Live[Bus tracking]
+  Index --> Live
+  Router --> API[createTransmilenio]
+  Live --> API
+```
+
+## Data
+
+| File | Size | Content |
+|---|---|---|
+| `network.json` | 2.5 MB | 8,327 stops, 1,045 routes and 1,299 patterns with the departures of 154,853 trips |
+| `shapes.json` | 1.0 MB | Street geometry of each pattern, read on first use |
+| `places.json` | 0.4 MB | 4,162 places and the limits of 20 localities |
+| `streets.json` | 0.5 MB | 44,827 street corners, read on the first address |
+
+Rebuild them with `pnpm --filter transmilenio data`. It downloads about 100 MB. [`update-data.yml`](../.github/workflows/update-data.yml) does it every Monday and opens a pull request; it fails if the feed is broken or 30% smaller.
+
+A pattern is a sequence of stops. Trips of one pattern share average running times and a congestion factor per hour, so an arrival can differ from the published timetable by a few minutes.
+
+## Routing
+
+RAPTOR over the timetable: each round allows one more bus. A rider can walk 1,200 m to a station and 500 m to a street stop, or 2,000 m when nothing is closer. The plan runs over all services and again over trunk services only. Options are ranked by time plus a cost for each transfer and each minute on foot, and options that lose on every count are dropped.
+
+Holidays use the Sunday service of the feed. Before 4:00 the night trips of the day before still count. When service has ended, the plan offers the first trip of a later day and says so.
+
+Trips the operator cancelled in the live feed are skipped. There were about 3,600 on 30 December 2026.
+
+## Live buses
+
+The official feeds are cached for 15 seconds (positions) and 60 seconds (cancellations and alerts), and concurrent requests share one download.
+
+- The feed's stop is the last one the bus served, not the next. Measured on 7,265 buses: 78% were past it, 17% at it, 0.5% before it.
+- The feed's delay is almost always zero. The arrival estimate comes from the position of the bus and the running times of its pattern. Checked against where 2,979 buses were 9 minutes later: median error -0.3 min, and 90% between -6.0 and +5.4 min.
+- A feed older than 3 minutes is `stale` and nothing in it is shown as live. A bus silent for 5 minutes is dropped.
+- Every bus and every cancelled trip in two recordings matched the schedule index.
+- `alerts()` returns only alerts in force. In a recording of 30 December 2026 all 47 alerts of the feed had already ended, so an empty answer is common.
+
+[Croma](https://croma.run) is an optional paid fallback for arrivals and buses, used only while the official feed is down. Trip planning never uses it. Each call costs 10 credits; the limit is 30 calls a day.
+
+## Places
+
+Names are compared without accents, with abbreviations expanded ("cc", "br", "cra") and one or two typos allowed. A word such as "centro comercial" or "barrio" favors that kind of place. Any other close reading is returned as an alternative.
+
+An address resolves to its corner: "Cra 7 # 72-41" is Carrera 7 with Calle 72. The house number is not used.
+
+## Limits
+
+- Fares and card balance are not included.
+- Walking distance is the straight line plus a margin, not a street route.
+- A trip that starts before midnight does not see the next day's first departures.

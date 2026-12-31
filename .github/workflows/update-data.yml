@@ -1,0 +1,43 @@
+name: Update data
+on:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays, 4:17 in Bogotá
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: update-data
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BRANCH: data/weekly-update
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Fails when the feed is broken or has 30% fewer stops, routes, patterns or trips than the committed one.
+      - run: node scripts/build-network.ts
+        working-directory: packages/transmilenio
+      # OpenStreetMap changes slowly and its public server is often busy: a failure here keeps the places we have.
+      - run: node scripts/build-places.ts || { git checkout -- data/places.json data/streets.json; echo "::warning::OpenStreetMap was not updated"; }
+        working-directory: packages/transmilenio
+      # A pull request opened with the workflow token does not start CI, so the checks run here.
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - name: Open or update the pull request
+        run: |
+          git diff --quiet -- packages/transmilenio/data && { echo "No changes"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -m "chore(data): update schedules and places" -- packages/transmilenio/data
+          git push --force origin "$BRANCH"
+          gh pr view "$BRANCH" --json state --jq .state | grep -q OPEN || gh pr create --base main --head "$BRANCH" \
+            --title "chore(data): update schedules and places" \
+            --body "Weekly rebuild of \`packages/transmilenio/data\` from the official GTFS and OpenStreetMap. Lint, typecheck and tests passed in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."

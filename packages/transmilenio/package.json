@@ -2,9 +2,37 @@
 	"name": "transmilenio",
 	"version": "0.1.0",
 	"description": "Planeador de viajes de TransMilenio y SITP (Bogotá) en tiempo real: librería, CLI y servidor MCP",
+	"keywords": ["transmilenio", "sitp", "bogota", "gtfs", "gtfs-realtime", "transit", "raptor", "mcp", "mcp-server", "mcp-apps", "cli"],
 	"type": "module",
 	"license": "MIT",
+	"homepage": "https://github.com/LucasLeguizamo/transmilenio-router#readme",
+	"bugs": "https://github.com/LucasLeguizamo/transmilenio-router/issues",
 	"repository": { "type": "git", "url": "git+https://github.com/LucasLeguizamo/transmilenio-router.git", "directory": "packages/transmilenio" },
 	"engines": { "node": ">=22" },
-	"exports": { ".": "./src/index.ts" }
+	"exports": {
+		".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+		"./mcp": { "types": "./dist/mcp.d.ts", "default": "./dist/mcp.js" },
+		"./package.json": "./package.json"
+	},
+	"bin": { "transmilenio": "dist/cli.js", "tm": "dist/cli.js" },
+	"files": ["dist", "data", "README.md", "LICENSE"],
+	"scripts": {
+		"build": "node scripts/build.ts",
+		"prepack": "node scripts/build.ts",
+		"typecheck": "tsc -p tsconfig.json",
+		"lint": "biome lint --error-on-warnings .",
+		"test": "node --test --test-concurrency=4 'test/*.test.ts'",
+		"data": "node scripts/build-network.ts && node scripts/build-places.ts"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "^2.6.0",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.12",
+		"@modelcontextprotocol/client": "^2.6.0",
+		"@modelcontextprotocol/ext-apps": "^2.2.0",
+		"@types/node": "^24.0.0",
+		"typescript": "^7.1.2"
+	}
 }

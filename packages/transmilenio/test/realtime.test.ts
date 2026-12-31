@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Croma } from "../src/croma.ts";
+import { createTransmilenio } from "../src/index.ts";
+import { Network } from "../src/network.ts";
+import { decodeFeed } from "../src/protobuf.ts";
+import { track } from "../src/realtime.ts";
+import { at, type Bus, empty, encode, feeds, fixture, positions, RECORDED_AT } from "./helpers.ts";
+
+const net = Network.load();
+const DATE = "2027-01-20";
+const NOW = at(DATE, "10:00") / 1000;
+const b16 = net.findRoutes("B16")[0];
+const pattern = b16.patterns.toSorted((a, b) => net.patterns[b].s.length - net.patterns[a].s.length)[0];
+const p = net.patterns[pattern];
+const stop = (i: number) => net.stops[p.s[i]];
+/** A B16 between two of its stops, that has served the first one. */
+const bus = (last: number, share: number, more: Partial<Bus> = {}): Bus => ({
+	id: `bus${last}`, routeId: b16.id, stopId: stop(last).id, sequence: last + 1, at: NOW,
+	lat: stop(last).lat + (stop(last + 1).lat - stop(last).lat) * share, lon: stop(last).lon + (stop(last + 1).lon - stop(last).lon) * share, ...more,
+});
+const engine = (files: Parameters<typeof feeds>[0], now = () => NOW * 1000) => {
+	const source = feeds({ "alerts.pb": empty(NOW), "tripupdates.pb": empty(NOW), ...files });
+	return { tm: createTransmilenio({ fetch: source.fetch, now }), calls: source.calls };
+};
+
+test("decodes the recorded feeds of 30 December 2026", () => {
+	const { vehicles, at: header } = decodeFeed(fixture("positions.pb"));
+	assert.equal(header, RECORDED_AT);
+	assert.equal(vehicles.length, 41);
+	assert.deepEqual(vehicles[0], { id: "524010", trip: { tripId: "CE2DFG003.2.12783", startTime: undefined, startDate: "20261230", cancelled: false, routeId: "12783" }, lat: vehicles[0].lat, lon: vehicles[0].lon, bearing: undefined, speed: undefined, stopSequence: 13, stopId: "52653", at: 1798681593 });
+	assert.ok(vehicles.every((v) => v.lat > 4.4 && v.lat < 4.9 && v.lon > -74.3 && v.lon < -73.9));
+	const { trips } = decodeFeed(fixture("tripupdates.pb"));
+	assert.deepEqual([trips.length, trips.filter((t) => t.cancelled).length], [60, 19]);
+	assert.equal(decodeFeed(fixture("alerts.pb")).alerts.length, 6);
+});
+
+test("broken bytes are an error, never a hang", () => {
+	const good = fixture("positions.pb");
+	assert.throws(() => decodeFeed(new Uint8Array()));
+	assert.throws(() => decodeFeed(new TextEncoder().encode("<html>Bad gateway</html>")));
+	assert.throws(() => decodeFeed(good.subarray(0, good.length - 7)));
+});
+
+test("a bus is after the stop the feed names, and time runs forward from there", () => {
+	const [halfway] = decodeFeed(positions(NOW, [bus(8, 0.5)])).vehicles;
+	const t = track(net, halfway, NOW)!;
+	assert.equal(net.patterns[t.pattern].s[t.next], p.s[9]);
+	assert.ok(t.eta(t.next) > NOW && t.eta(t.next + 1) > t.eta(t.next));
+	const near = track(net, decodeFeed(positions(NOW, [bus(8, 0.9)])).vehicles[0], NOW)!;
+	assert.ok(near.eta(near.next) < t.eta(t.next), "closer means sooner");
+	const here = track(net, decodeFeed(positions(NOW, [bus(8, 0)])).vehicles[0], NOW)!;
+	assert.equal(net.patterns[here.pattern].s[here.next], p.s[8], "still at the stop");
+});
+
+test("arrivals mix live and scheduled and say which is which", async () => {
+	const { tm } = engine({ "positions.pb": positions(NOW, [bus(7, 0.5), bus(10, 0.5)]) });
+	const { arrivals, realtime } = await tm.arrivals(`stop:${stop(9).id}`, { route: "B16", limit: 20 });
+	assert.equal(realtime.status, "live");
+	const live = arrivals.filter((a) => a.basis === "live");
+	assert.deepEqual(live.map((a) => a.vehicleId), ["bus7"], "the bus that already passed is not coming");
+	assert.ok(arrivals.some((a) => a.basis === "scheduled"));
+	assert.ok(arrivals.every((a, i) => i === 0 || a.min >= arrivals[i - 1].min));
+	const { vehicles } = await tm.vehicles({ route: "B16" });
+	assert.equal(vehicles.find((v) => v.id === "bus7")?.nextStopId, stop(8).id);
+});
+
+test("trips carry live buses that the rider can still catch", async () => {
+	const { tm } = engine({ "positions.pb": positions(NOW, [bus(7, 0.5)]) });
+	const plan = await tm.planTrip({ origin: `stop:${stop(9).id}`, destination: `stop:${stop(12).id}`, maxTransfers: 0 });
+	assert.equal(plan.realtime.status, "live");
+	const ride = plan.options.flatMap((o) => o.legs).find((l) => l.type === "ride" && l.routeId === b16.id);
+	assert.ok(ride?.type === "ride" && ride.live?.[0].vehicleId === "bus7" && ride.live[0].basis === "live");
+});
+
+test("an old feed is stale: nothing in it is shown as live", async () => {
+	const { tm } = engine({ "positions.pb": positions(NOW - 600, [bus(7, 0.5, { at: NOW - 600 })]) });
+	const { arrivals, realtime } = await tm.arrivals(`stop:${stop(9).id}`, { route: "B16" });
+	assert.equal(realtime.status, "stale");
+	assert.ok(arrivals.length > 0 && arrivals.every((a) => a.basis === "scheduled"));
+	const plan = await tm.planTrip({ origin: "San Felipe", destination: "cc Santa Fe" });
+	assert.equal(plan.realtime.status, "stale");
+	assert.ok(plan.options.every((o) => o.legs.every((l) => l.type === "walk" || !l.live?.length)));
+});
+
+test("a bus silent for minutes is dropped from a fresh feed", async () => {
+	const { tm } = engine({ "positions.pb": positions(NOW, [bus(7, 0.5, { at: NOW - 900 })]) });
+	assert.equal((await tm.vehicles({ route: "B16" })).vehicles.length, 0);
+});
+
+test("requests are coalesced, cached 15 seconds, and one failure keeps the last good feed", async () => {
+	let clock = NOW * 1000;
+	let broken = false;
+	const { tm, calls } = engine({ "positions.pb": () => { if (broken) throw new Error("down"); return positions(NOW, [bus(7, 0.5)]); } }, () => clock);
+	const asked = () => calls.filter((c) => c === "positions.pb").length;
+	await Promise.all([tm.vehicles(), tm.vehicles(), tm.vehicles()]);
+	assert.equal(asked(), 1);
+	clock += 14_000;
+	await tm.vehicles();
+	assert.equal(asked(), 1);
+	clock += 2000;
+	broken = true;
+	assert.equal((await tm.vehicles()).vehicles.length, 1);
+	assert.equal(asked(), 2);
+	clock += 300_000;
+	assert.equal((await tm.vehicles()).realtime.status, "stale");
+});
+
+test("alerts that ended are not in force", async () => {
+	const alert = (id: string, from: number, to: number): [number, Parameters<typeof encode>[0]] => [2, [[1, id], [5, [[1, [[1, from], [2, to]]], [5, [[2, b16.id]]], [7, 4], [10, [[1, [[1, "Cierre\u001b[31m vía"]]]]]]]]];
+	const feed = encode([[1, [[1, "2.0"], [3, NOW]]], alert("now", NOW - 100, NOW + 100), alert("over", NOW - 900, NOW - 100)]);
+	const { tm } = engine({ "positions.pb": empty(NOW), "alerts.pb": feed });
+	const { alerts } = await tm.alerts({ route: "B16" });
+	assert.deepEqual(alerts.map((a) => a.id), ["now"]);
+	assert.match(alerts[0].title, /Desvío en la ruta B16/);
+	assert.ok(!alerts[0].text.includes("\u001b"));
+});
+
+test("Croma is only asked when the official feed is down, within a hard budget", async () => {
+	let paid = 0;
+	const fetch = (async (input: string | URL | Request) => {
+		if (!String(input).startsWith("https://api.croma.run/")) throw new Error("down");
+		paid++;
+		return Response.json({ data: { live: true, as_of: new Date(NOW * 1000).toISOString(), arrivals: [{ route_id: b16.id, predicted_at: new Date((NOW + 240) * 1000).toISOString(), basis: "realtime" }, { route_id: b16.id, predicted_at: new Date((NOW + 60) * 1000).toISOString(), basis: "scheduled" }] } });
+	}) as typeof globalThis.fetch;
+	const tm = createTransmilenio({ fetch, now: () => NOW * 1000, cromaApiKey: "test", cromaMaxCallsPerDay: 1 });
+	const first = await tm.arrivals(`stop:${stop(9).id}`, { route: "B16" });
+	assert.equal(first.realtime.source, "croma");
+	assert.deepEqual(first.arrivals.filter((a) => a.basis === "live").map((a) => a.min), [4]);
+	await tm.arrivals(`stop:${stop(9).id}`, { route: "B16" });
+	const other = await tm.arrivals(`stop:${stop(10).id}`, { route: "B16" });
+	assert.equal(other.realtime.status, "unavailable");
+	await tm.planTrip({ origin: "San Felipe", destination: "cc Santa Fe" });
+	assert.equal(paid, 1);
+
+	const healthy = createTransmilenio({ fetch: (async (input: string | URL | Request) => { if (String(input).includes("croma")) paid++; return new Response(Buffer.from(empty(NOW))); }) as typeof globalThis.fetch, now: () => NOW * 1000, cromaApiKey: "test" });
+	await healthy.arrivals(`stop:${stop(9).id}`);
+	assert.equal(paid, 1);
+});
+
+test("a rejected Croma key is not tried again", async () => {
+	let calls = 0;
+	const croma = new Croma({ apiKey: "bad", now: () => NOW * 1000, fetch: (async () => { calls++; return new Response("{}", { status: 401 }); }) as typeof globalThis.fetch });
+	assert.equal(await croma.arrivals("1"), undefined);
+	assert.equal(await croma.arrivals("2"), undefined);
+	assert.equal(calls, 1);
+});
